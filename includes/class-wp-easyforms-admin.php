@@ -24,6 +24,7 @@ final class WP_EasyForms_Admin {
 	/** @return void */
 	public function register_hooks() {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
+		add_action( 'admin_head', array( $this, 'hide_builder_menu_item' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_post_wp_easyforms_export', array( $this, 'export_entries' ) );
 		add_action( 'admin_post_wp_easyforms_delete_entry', array( $this, 'delete_entry' ) );
@@ -44,7 +45,16 @@ final class WP_EasyForms_Admin {
 		);
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Forms', 'wp-easyforms' ), esc_html__( 'Forms', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms', array( $this, 'forms_page' ) );
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Entries', 'wp-easyforms' ), esc_html__( 'Entries', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-entries', array( $this, 'entries_page' ) );
-		add_submenu_page( null, esc_html__( 'Form Builder', 'wp-easyforms' ), '', 'manage_easyforms', 'wp-easyforms-builder', array( $this, 'builder_page' ) );
+		add_submenu_page( 'wp-easyforms', esc_html__( 'Form Builder', 'wp-easyforms' ), esc_html__( 'Add New', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-builder', array( $this, 'builder_page' ) );
+	}
+
+	/**
+	 * Hide the builder link after WordPress has resolved page access and ancestry.
+	 *
+	 * @return void
+	 */
+	public function hide_builder_menu_item() {
+		remove_submenu_page( 'wp-easyforms', 'wp-easyforms-builder' );
 	}
 
 	/**
