@@ -2,7 +2,7 @@
 Tags: forms, form builder, conditional logic, entries, email
 Requires at least: 6.4
 Requires PHP: 8.1
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,9 @@ Use `[easyform id="123"]` to embed a published form.
 4. Place the form shortcode on a page.
 
 == Changelog ==
+
+= 0.1.2 =
+* Replace the choice textarea with individual label and value fields and add/remove controls.
 
 = 0.1.1 =
 * Keep field keys synchronized with label changes while preserving rule and merge-tag references.

@@ -144,6 +144,10 @@
   });
 
   const inputRow = (label, name, value, type = 'text') => `<label>${escapeHtml(label)}<input type="${type}" data-setting="${name}" value="${escapeHtml(value)}"></label>`;
+  const optionsEditor = (options) => {
+    const rows = options.map((option, index) => `<div class="wef-option-row" data-option-index="${index}"><label><span>Label</span><input type="text" data-option-label value="${escapeHtml(option.label)}"></label><label><span>Value</span><input type="text" data-option-value value="${escapeHtml(option.value)}"></label><button type="button" class="button" data-remove-option aria-label="Remove choice">−</button></div>`).join('');
+    return `<div class="wef-options"><div class="wef-options-header"><strong>Choices</strong><button type="button" class="button" data-add-option aria-label="Add choice">+</button></div>${rows || '<p class="description">No choices yet.</p>'}</div>`;
+  };
   const fieldOptions = () => state.config.fields.map((field) => `<option value="${escapeHtml(field.key)}">${escapeHtml(field.label)}</option>`).join('');
   const conditionEditor = (condition, prefix) => {
     const rules = (condition.rules || []).map((rule, index) => `<div class="wef-condition-rule" data-rule="${index}"><select data-condition-field><option value="">Choose field</option>${fieldOptions()}</select><select data-condition-operator>${Object.entries(operators).map(([key, label]) => `<option value="${key}"${rule.operator === key ? ' selected' : ''}>${label}</option>`).join('')}</select><input data-condition-value value="${escapeHtml(rule.value)}" aria-label="Comparison value"><button type="button" data-remove-rule aria-label="Remove rule">×</button></div>`).join('');
@@ -173,14 +177,13 @@
       return;
     }
     const field = state.config.fields[selectedIndex];
-    const optionText = (field.options || []).map((option) => `${option.label}|${option.value}`).join('\n');
-    settingsPanel.innerHTML = `<h2>${escapeHtml(fieldTypes[field.type])}</h2>${inputRow('Label', 'label', field.label)}${inputRow('Field key', 'key', field.key)}${inputRow('Description', 'description', field.description)}${inputRow('Placeholder', 'placeholder', field.placeholder)}${inputRow('Default value', 'default', Array.isArray(field.default) ? field.default.join(',') : field.default)}<label><input type="checkbox" data-setting="required"${field.required ? ' checked' : ''}> Required</label>${optionTypes.includes(field.type) ? `<label>Choices <span class="description">One per line: Label|value</span><textarea data-setting="options">${escapeHtml(optionText)}</textarea></label>` : ''}<h3>Conditional display</h3>${conditionEditor(field.conditional, 'field')}`;
+    field.options = field.options || [];
+    settingsPanel.innerHTML = `<h2>${escapeHtml(fieldTypes[field.type])}</h2>${inputRow('Label', 'label', field.label)}${inputRow('Field key', 'key', field.key)}${inputRow('Description', 'description', field.description)}${inputRow('Placeholder', 'placeholder', field.placeholder)}${inputRow('Default value', 'default', Array.isArray(field.default) ? field.default.join(',') : field.default)}<label><input type="checkbox" data-setting="required"${field.required ? ' checked' : ''}> Required</label>${optionTypes.includes(field.type) ? optionsEditor(field.options) : ''}<h3>Conditional display</h3>${conditionEditor(field.conditional, 'field')}`;
     settingsPanel.querySelectorAll('[data-setting]').forEach((input) => {
       const name = input.dataset.setting;
       const eventName = input.type === 'checkbox' ? 'change' : 'input';
       input.addEventListener(eventName, () => {
         if (name === 'required') field.required = input.checked;
-        else if (name === 'options') field.options = input.value.split('\n').map((line) => { const [label, value] = line.split('|'); return { label: (label || '').trim(), value: (value || label || '').trim() }; }).filter((option) => option.value);
         else if (name === 'label') {
           const oldKey = field.key;
           field.label = input.value;
@@ -196,6 +199,24 @@
         if (name === 'label' || name === 'key') renderFields();
       });
     });
+    settingsPanel.querySelectorAll('[data-option-index]').forEach((row) => {
+      const index = Number(row.dataset.optionIndex);
+      row.querySelector('[data-option-label]').addEventListener('input', (event) => { field.options[index].label = event.target.value; });
+      row.querySelector('[data-option-value]').addEventListener('input', (event) => { field.options[index].value = event.target.value; });
+      row.querySelector('[data-remove-option]').addEventListener('click', () => {
+        field.options.splice(index, 1);
+        renderFieldSettings();
+      });
+    });
+    const addOption = settingsPanel.querySelector('[data-add-option]');
+    if (addOption) {
+      addOption.addEventListener('click', () => {
+        let number = field.options.length + 1;
+        while (field.options.some((option) => option.value === `choice_${number}`)) number += 1;
+        field.options.push({ label: `Choice ${number}`, value: `choice_${number}` });
+        renderFieldSettings();
+      });
+    }
     bindCondition(settingsPanel.querySelector('.wef-condition'), field.conditional, renderFieldSettings);
   };
 
