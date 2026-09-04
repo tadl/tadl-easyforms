@@ -43,9 +43,8 @@ final class WP_EasyForms_Admin {
 			30
 		);
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Forms', 'wp-easyforms' ), esc_html__( 'Forms', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms', array( $this, 'forms_page' ) );
-		add_submenu_page( 'wp-easyforms', esc_html__( 'Form Builder', 'wp-easyforms' ), esc_html__( 'Add New', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-builder', array( $this, 'builder_page' ) );
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Entries', 'wp-easyforms' ), esc_html__( 'Entries', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-entries', array( $this, 'entries_page' ) );
-		remove_submenu_page( 'wp-easyforms', 'wp-easyforms-builder' );
+		add_submenu_page( null, esc_html__( 'Form Builder', 'wp-easyforms' ), '', 'manage_easyforms', 'wp-easyforms-builder', array( $this, 'builder_page' ) );
 	}
 
 	/**
