@@ -61,6 +61,8 @@ node --check assets/public.js
 
 The dependency-free behavior suite can also be run directly with `php tests/run.php`.
 
+Every feature or behavior change must include a version bump in the plugin header, asset version constant, WordPress stable tag, and changelog. Use a patch release for backward-compatible fixes and small improvements, a minor release for substantial backward-compatible features, and a major release for breaking changes.
+
 Important extension hooks:
 
 - `wp_easyforms_submission_created` receives the entry ID, form definition, and sanitized values.
