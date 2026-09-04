@@ -28,11 +28,11 @@
   let selectedIndex = null;
 
   const escapeHtml = (value) => String(value == null ? '' : value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
-  const keyFromLabel = (label) => {
+  const keyFromLabel = (label, excludedField = null) => {
     const base = label.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'field';
     let key = base;
     let number = 2;
-    while (state.config.fields.some((field) => field.key === key)) key = `${base}_${number++}`;
+    while (state.config.fields.some((field) => field !== excludedField && field.key === key)) key = `${base}_${number++}`;
     return key;
   };
   const newField = (type) => {
@@ -181,7 +181,13 @@
       input.addEventListener(eventName, () => {
         if (name === 'required') field.required = input.checked;
         else if (name === 'options') field.options = input.value.split('\n').map((line) => { const [label, value] = line.split('|'); return { label: (label || '').trim(), value: (value || label || '').trim() }; }).filter((option) => option.value);
-        else if (name === 'key') {
+        else if (name === 'label') {
+          const oldKey = field.key;
+          field.label = input.value;
+          field.key = keyFromLabel(field.label, field);
+          updateFieldReferences(oldKey, field.key);
+          settingsPanel.querySelector('[data-setting="key"]').value = field.key;
+        } else if (name === 'key') {
           const oldKey = field.key;
           field.key = input.value.toLowerCase().replace(/[^a-z0-9_]/g, '_');
           updateFieldReferences(oldKey, field.key);
