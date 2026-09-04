@@ -35,6 +35,13 @@
     while (state.config.fields.some((field) => field !== excludedField && field.key === key)) key = `${base}_${number++}`;
     return key;
   };
+  const valueFromChoiceLabel = (label, options, excludedOption) => {
+    const base = label.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'choice';
+    let value = base;
+    let number = 2;
+    while (options.some((option) => option !== excludedOption && option.value === value)) value = `${base}_${number++}`;
+    return value;
+  };
   const newField = (type) => {
     const label = fieldTypes[type];
     return {
@@ -131,6 +138,17 @@
       route[property] = String(route[property] || '').split(`{field:${oldKey}}`).join(`{field:${newKey}}`);
     }));
   };
+  const updateChoiceReferences = (field, oldValue, newValue) => {
+    if (oldValue === '' || oldValue === newValue) return;
+    eachCondition((condition) => (condition.rules || []).forEach((rule) => {
+      if (rule.field === field.key && String(rule.value) === String(oldValue)) rule.value = newValue;
+    }));
+    if (Array.isArray(field.default)) {
+      field.default = field.default.map((value) => String(value) === String(oldValue) ? newValue : value);
+    } else if (String(field.default) === String(oldValue)) {
+      field.default = newValue;
+    }
+  };
   const removeFieldReferences = (key) => {
     eachCondition((condition) => { condition.rules = (condition.rules || []).filter((rule) => rule.field !== key); });
   };
@@ -201,8 +219,20 @@
     });
     settingsPanel.querySelectorAll('[data-option-index]').forEach((row) => {
       const index = Number(row.dataset.optionIndex);
-      row.querySelector('[data-option-label]').addEventListener('input', (event) => { field.options[index].label = event.target.value; });
-      row.querySelector('[data-option-value]').addEventListener('input', (event) => { field.options[index].value = event.target.value; });
+      const option = field.options[index];
+      row.querySelector('[data-option-label]').addEventListener('input', (event) => {
+        const oldValue = option.value;
+        option.label = event.target.value;
+        option.value = valueFromChoiceLabel(option.label, field.options, option);
+        updateChoiceReferences(field, oldValue, option.value);
+        row.querySelector('[data-option-value]').value = option.value;
+        settingsPanel.querySelector('[data-setting="default"]').value = Array.isArray(field.default) ? field.default.join(',') : field.default;
+      });
+      row.querySelector('[data-option-value]').addEventListener('input', (event) => {
+        const oldValue = option.value;
+        option.value = event.target.value;
+        updateChoiceReferences(field, oldValue, option.value);
+      });
       row.querySelector('[data-remove-option]').addEventListener('click', () => {
         field.options.splice(index, 1);
         renderFieldSettings();
