@@ -1,0 +1,73 @@
+# WP EasyForms
+
+WP EasyForms is a self-hosted WordPress form builder for organizations that need control of their submission data. It provides a visual form editor, conditional fields, stored entries, conditional email routing, CSV export, and accessible responsive forms without a hosted form service.
+
+## Current feature set
+
+- Drag-and-drop (plus keyboard-friendly click and move button) form builder.
+- Text, email, paragraph, dropdown, radio, checkbox, number, phone, URL, date, and hidden fields.
+- Multi-rule `all`/`any` conditional display with show and hide actions.
+- Multiple email routes, each with its own multi-rule conditions, recipients, reply-to, subject, and message.
+- Merge tags: `{all_fields}`, `{field:field_key}`, `{entry_id}`, `{form_id}`, `{form_title}`, and `{site_name}`.
+- Private server-side entry storage, newest-entry browser, deletion, and CSV export.
+- Success messages or same-site redirect confirmations.
+- Public forms rendered with `[easyform id="123"]` (add `title="true"` to show the form title).
+- Schema-based server validation, allow-listed choices, capability checks, signed submission tokens, a honeypot, and anonymous rate limiting.
+
+This is an initial focused release, not feature parity with every WPForms Pro add-on. Payments, uploads, signatures, surveys, multi-page forms, integrations, entry editing, and reusable templates are not implemented yet.
+
+## Installation and use
+
+1. Copy the `wp-easyforms` directory to `wp-content/plugins/` and activate **WP EasyForms**.
+2. Open **EasyForms → Add New**. Add fields, configure any conditional display rules, and save as Published.
+3. Add notification routes. Each route should use fixed recipient addresses; use conditions such as “department equals IT” to route to the right team.
+4. Copy the shortcode from **EasyForms → Forms** into a page or post.
+5. View or export submissions under **EasyForms → Entries**.
+
+Only users with the `manage_easyforms` capability can manage forms and entries. Activation grants that capability to the Administrator role; it can be delegated through a role-management plugin or custom code.
+
+## Security and privacy notes
+
+- Form definitions are non-public WordPress posts. Entry data is stored in the prefixed `easyforms_entries` table and is never exposed through a public read route.
+- Recipient fields accept only configured email addresses. Submission values cannot control recipients, which prevents email-relay abuse. A submitted email can be used as `Reply-To` after validation.
+- The rate-limit key uses a salted one-way hash of the request address; raw IP addresses and user agents are not stored with entries.
+- Entries participate in WordPress core's personal-data export and erasure tools when the requested email appears as an exact stored value.
+- Form pages cached for more than seven days can serve an expired submission token. Purge the page cache after form changes and configure page-cache lifetime below seven days for pages containing forms.
+- CSV values beginning with spreadsheet formula characters are prefixed with an apostrophe.
+- Deactivation and uninstall do not remove forms or entries. Data removal is intentionally explicit to avoid accidental loss.
+- Form entries can contain personal data. Site owners should set an appropriate retention policy and disclose collection in their privacy notice.
+
+Filters for host-specific rate-limit handling:
+
+```php
+add_filter( 'wp_easyforms_rate_limit_max', fn() => 60 );
+add_filter( 'wp_easyforms_rate_limit_identifier', function ( $address, $form_id ) {
+	return $address; // Return a trusted, normalized client identifier.
+}, 10, 2 );
+```
+
+Never trust a forwarded-IP header unless the web server has validated it against a known proxy.
+
+## Development
+
+Requirements: PHP 7.4+ and Composer.
+
+```sh
+composer install
+composer check
+node --check assets/admin.js
+node --check assets/public.js
+```
+
+The dependency-free behavior suite can also be run directly with `php tests/run.php`.
+
+Important extension hooks:
+
+- `wp_easyforms_submission_created` receives the entry ID, form definition, and sanitized values.
+- `wp_easyforms_notification_failed` receives the form ID, entry ID, route, and failure reason.
+- `wp_easyforms_rate_limit_max` changes the default 30 submissions/minute limit per form and identifier.
+- `wp_easyforms_rate_limit_identifier` allows a trusted reverse-proxy setup to supply a normalized client identifier.
+
+## Roadmap
+
+The next useful increments are file uploads with private storage, automatic retention policies, multi-page forms, reusable templates, entry search and pagination, and delivery logging/retry support. Payment and marketing integrations should be separate add-ons so the core plugin remains auditable and lightweight.

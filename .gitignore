@@ -1,0 +1,6 @@
+/vendor/
+/.build/
+/dist/
+/.phpunit.cache/
+/.DS_Store
+*.zip

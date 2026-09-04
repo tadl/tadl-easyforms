@@ -1,0 +1,27 @@
+=== WP EasyForms ===
+Tags: forms, form builder, conditional logic, entries, email
+Requires at least: 6.4
+Requires PHP: 7.4
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Secure, self-hosted forms with a visual builder, conditional fields, stored entries, and conditional email routing.
+
+== Description ==
+
+WP EasyForms provides a drag-and-drop form builder, server-side entry storage, conditional fields, multiple conditional notification routes, CSV export, and responsive accessible output.
+
+Use `[easyform id="123"]` to embed a published form.
+
+== Installation ==
+
+1. Upload the plugin directory to `/wp-content/plugins/`.
+2. Activate WP EasyForms.
+3. Create and publish a form under EasyForms in the WordPress admin.
+4. Place the form shortcode on a page.
+
+== Changelog ==
+
+= 0.1.0 =
+* Initial development release.

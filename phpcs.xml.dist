@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<ruleset name="WP EasyForms">
+	<description>WordPress coding rules for WP EasyForms.</description>
+	<file>wp-easyforms.php</file>
+	<file>uninstall.php</file>
+	<file>includes</file>
+	<exclude-pattern>vendor/*</exclude-pattern>
+	<arg name="extensions" value="php" />
+	<arg name="parallel" value="8" />
+	<arg value="ps" />
+	<rule ref="WordPress-Core" />
+	<config name="minimum_supported_wp_version" value="6.4" />
+</ruleset>

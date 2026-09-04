@@ -1,0 +1,178 @@
+<?php
+/**
+ * Public form rendering.
+ *
+ * @package WP_EasyForms
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class WP_EasyForms_Shortcode {
+	/** @var WP_EasyForms_Form_Repository */
+	private $forms;
+	/** @var WP_EasyForms_Submission_Token */
+	private $tokens;
+
+	/** Constructor. */
+	public function __construct( $forms, $tokens ) {
+		$this->forms  = $forms;
+		$this->tokens = $tokens;
+	}
+
+	/** @return void */
+	public function register_hooks() {
+		add_shortcode( 'easyform', array( $this, 'render' ) );
+	}
+
+	/**
+	 * Render an EasyForm.
+	 *
+	 * @param array<string,mixed> $attributes Shortcode attributes.
+	 * @return string
+	 */
+	public function render( $attributes ) {
+		$attributes = shortcode_atts(
+			array(
+				'id'    => 0,
+				'title' => 'false',
+			),
+			$attributes,
+			'easyform'
+		);
+		$form       = $this->forms->find_published( absint( $attributes['id'] ) );
+		if ( ! $form ) {
+			return current_user_can( 'manage_easyforms' ) ? '<p>' . esc_html__( 'EasyForm not found or not published.', 'wp-easyforms' ) . '</p>' : '';
+		}
+
+		wp_enqueue_style( 'wp-easyforms-public', WP_EASYFORMS_URL . 'assets/public.css', array(), WP_EASYFORMS_VERSION );
+		wp_enqueue_script( 'wp-easyforms-public', WP_EASYFORMS_URL . 'assets/public.js', array(), WP_EASYFORMS_VERSION, true );
+
+		$form_dom_id = 'wp-easyforms-' . $form['id'] . '-' . wp_unique_id();
+		$config      = array(
+			'endpoint' => rest_url( WP_EasyForms_REST_Controller::NAMESPACE . '/submit/' . $form['id'] ),
+			'token'    => $this->tokens->create( $form['id'] ),
+			'fields'   => array_map(
+				static function ( $field ) {
+					return array(
+						'key'         => $field['key'],
+						'conditional' => $field['conditional'],
+					);
+				},
+				$form['config']['fields']
+			),
+		);
+
+		ob_start();
+		?>
+		<div class="wp-easyforms" id="<?php echo esc_attr( $form_dom_id ); ?>" data-config="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
+			<?php if ( 'true' === $attributes['title'] ) : ?>
+				<h2 class="wp-easyforms__title"><?php echo esc_html( $form['title'] ); ?></h2>
+			<?php endif; ?>
+			<form class="wp-easyforms__form" novalidate>
+				<div class="wp-easyforms__status" role="status" aria-live="polite" tabindex="-1"></div>
+				<div class="wp-easyforms__honeypot" aria-hidden="true">
+					<label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+				</div>
+				<?php foreach ( $form['config']['fields'] as $field ) : ?>
+					<?php $this->render_field( $field, $form_dom_id ); ?>
+				<?php endforeach; ?>
+				<button class="wp-easyforms__submit" type="submit"><?php echo esc_html__( 'Submit', 'wp-easyforms' ); ?></button>
+			</form>
+		</div>
+		<?php
+		return ob_get_clean();
+	}
+
+	/** @return void */
+	private function render_field( $field, $form_dom_id ) {
+		$input_id   = $form_dom_id . '-' . $field['key'];
+		$input_name = 'wef_' . $field['key'];
+		$required   = ! empty( $field['required'] );
+		?>
+		<div class="wp-easyforms__field" data-field-key="<?php echo esc_attr( $field['key'] ); ?>">
+			<?php if ( ! in_array( $field['type'], array( 'hidden', 'checkbox', 'radio' ), true ) ) : ?>
+				<label for="<?php echo esc_attr( $input_id ); ?>"><?php echo esc_html( $field['label'] ); ?>
+				<?php
+				if ( $required ) :
+					?>
+					<span aria-hidden="true">*</span><?php endif; ?></label>
+			<?php elseif ( in_array( $field['type'], array( 'checkbox', 'radio' ), true ) ) : ?>
+				<fieldset><legend><?php echo esc_html( $field['label'] ); ?>
+				<?php
+				if ( $required ) :
+					?>
+					<span aria-hidden="true">*</span><?php endif; ?></legend>
+			<?php endif; ?>
+
+			<?php $this->render_control( $field, $input_id, $input_name, $required ); ?>
+
+			<?php
+			if ( in_array( $field['type'], array( 'checkbox', 'radio' ), true ) ) :
+				?>
+				</fieldset><?php endif; ?>
+			<?php
+			if ( $field['description'] ) :
+				?>
+				<p class="wp-easyforms__description" id="<?php echo esc_attr( $input_id . '-description' ); ?>"><?php echo esc_html( $field['description'] ); ?></p><?php endif; ?>
+			<p class="wp-easyforms__error" id="<?php echo esc_attr( $input_id . '-error' ); ?>"></p>
+		</div>
+		<?php
+	}
+
+	/** @return void */
+	private function render_control( $field, $input_id, $input_name, $required ) {
+		$description_id = $field['description'] ? $input_id . '-description' : '';
+		$error_id       = $input_id . '-error';
+		$described_by   = trim( $description_id . ' ' . $error_id );
+		$common         = sprintf(
+			'id="%s" name="%s"%s aria-describedby="%s"',
+			esc_attr( $input_id ),
+			esc_attr( $input_name ),
+			$required ? ' required' : '',
+			esc_attr( $described_by )
+		);
+
+		switch ( $field['type'] ) {
+			case 'textarea':
+				printf( '<textarea %s placeholder="%s">%s</textarea>', $common, esc_attr( $field['placeholder'] ), esc_textarea( $field['default'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				break;
+			case 'select':
+				printf( '<select %s><option value="">%s</option>', $common, esc_html__( 'Select an option', 'wp-easyforms' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				foreach ( $field['options'] as $option ) {
+					printf( '<option value="%s"%s>%s</option>', esc_attr( $option['value'] ), selected( $field['default'], $option['value'], false ), esc_html( $option['label'] ) );
+				}
+				echo '</select>';
+				break;
+			case 'checkbox':
+			case 'radio':
+				$defaults = is_array( $field['default'] ) ? $field['default'] : array( $field['default'] );
+				foreach ( $field['options'] as $index => $option ) {
+					$choice_id = $input_id . '-' . $index;
+					$name      = 'checkbox' === $field['type'] ? $input_name . '[]' : $input_name;
+					printf(
+						'<label class="wp-easyforms__choice" for="%1$s"><input id="%1$s" name="%2$s" type="%3$s" value="%4$s"%5$s%6$s aria-describedby="%7$s"> %8$s</label>',
+						esc_attr( $choice_id ),
+						esc_attr( $name ),
+						esc_attr( $field['type'] ),
+						esc_attr( $option['value'] ),
+						checked( in_array( $option['value'], $defaults, true ), true, false ),
+						$required && 0 === $index && 'radio' === $field['type'] ? ' required' : '',
+						esc_attr( $described_by ),
+						esc_html( $option['label'] )
+					);
+				}
+				break;
+			default:
+				$type = in_array( $field['type'], array( 'email', 'number', 'tel', 'url', 'date', 'hidden' ), true ) ? $field['type'] : 'text';
+				printf(
+					'<input %s type="%s" value="%s" placeholder="%s">',
+					$common, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					esc_attr( $type ),
+					esc_attr( is_array( $field['default'] ) ? '' : $field['default'] ),
+					esc_attr( $field['placeholder'] )
+				);
+		}
+	}
+}
