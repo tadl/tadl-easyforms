@@ -65,6 +65,7 @@ final class WP_EasyForms_Admin {
 					'listUrl'    => admin_url( 'admin.php?page=wp-easyforms' ),
 					'adminUrl'   => admin_url( 'admin.php?page=wp-easyforms-builder' ),
 					'adminEmail' => sanitize_email( get_option( 'admin_email' ) ),
+					'siteName'   => sanitize_text_field( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ),
 				)
 			);
 		}

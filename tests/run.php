@@ -33,6 +33,7 @@ function absint( $value ) { return abs( (int) $value ); }
 function wp_salt() { return 'unit-test-only-salt'; }
 function wp_specialchars_decode( $value ) { return html_entity_decode( $value, ENT_QUOTES ); }
 function get_bloginfo() { return 'Example Site'; }
+function get_option( $name ) { return 'admin_email' === $name ? 'admin@example.com' : ''; }
 
 $GLOBALS['wef_test_mail'] = array();
 $GLOBALS['wef_test_actions'] = array();
@@ -105,7 +106,7 @@ $form = array(
 	'config' => array(
 		'fields' => array( array( 'key' => 'email', 'label' => 'Email' ), array( 'key' => 'department', 'label' => 'Department' ) ),
 		'notifications' => array(
-			array( 'enabled' => true, 'to' => 'it@example.com', 'reply_to' => '{field:email}', 'subject' => '{form_title}', 'message' => '{all_fields}', 'conditional' => array( 'enabled' => true, 'action' => 'show', 'relation' => 'all', 'rules' => array( array( 'field' => 'department', 'operator' => 'equals', 'value' => 'it' ) ) ) ),
+			array( 'enabled' => true, 'to' => 'it@example.com', 'from_email' => 'forms@example.com', 'from_name' => 'Example Forms', 'reply_to' => '{field:email}', 'subject' => '{form_title}', 'message' => '{all_fields}', 'conditional' => array( 'enabled' => true, 'action' => 'show', 'relation' => 'all', 'rules' => array( array( 'field' => 'department', 'operator' => 'equals', 'value' => 'it' ) ) ) ),
 			array( 'enabled' => true, 'to' => '{field:email}', 'reply_to' => '', 'subject' => 'Unsafe', 'message' => '', 'conditional' => array( 'enabled' => false ) ),
 		),
 	),
@@ -114,6 +115,14 @@ $notifications->send( $form, 9, array( 'email' => 'alice@example.com', 'departme
 expect( 1 === count( $GLOBALS['wef_test_mail'] ), 'Only a configured recipient should receive mail.' );
 expect( array( 'it@example.com' ) === $GLOBALS['wef_test_mail'][0]['to'], 'Conditional route should use the fixed recipient.' );
 expect( in_array( 'Reply-To: alice@example.com', $GLOBALS['wef_test_mail'][0]['headers'], true ), 'A validated reply-to merge tag should be supported.' );
+expect( in_array( 'From: Example Forms <forms@example.com>', $GLOBALS['wef_test_mail'][0]['headers'], true ), 'A configured sender should be included in the mail headers.' );
 expect( 1 === count( $GLOBALS['wef_test_actions'] ) && 'invalid_recipients' === $GLOBALS['wef_test_actions'][0][4], 'A recipient merge tag should be rejected.' );
+
+$fallback_form = $form;
+$fallback_form['config']['notifications'] = array(
+	array( 'enabled' => true, 'to' => 'it@example.com', 'from_email' => '', 'from_name' => '', 'reply_to' => '', 'subject' => 'Fallback', 'message' => '', 'conditional' => array( 'enabled' => false ) ),
+);
+$notifications->send( $fallback_form, 10, array() );
+expect( in_array( 'From: Example Site <admin@example.com>', $GLOBALS['wef_test_mail'][1]['headers'], true ), 'The administrator email should be the default sender.' );
 
 echo "OK ({$tests} assertions)\n";

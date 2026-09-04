@@ -2,7 +2,7 @@
 Tags: forms, form builder, conditional logic, entries, email
 Requires at least: 6.4
 Requires PHP: 8.1
-Stable tag: 0.1.3
+Stable tag: 0.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,9 @@ Use `[easyform id="123"]` to embed a published form.
 4. Place the form shortcode on a page.
 
 == Changelog ==
+
+= 0.1.4 =
+* Add configurable From email and name fields to notification routes, defaulting to the site administrator.
 
 = 0.1.3 =
 * Keep choice values synchronized with choice label changes while preserving conditional references.

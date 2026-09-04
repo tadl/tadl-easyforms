@@ -83,6 +83,8 @@ final class WP_EasyForms_Validator {
 				'name'        => sanitize_text_field( isset( $notification['name'] ) ? $notification['name'] : '' ),
 				'enabled'     => ! isset( $notification['enabled'] ) || ! empty( $notification['enabled'] ),
 				'to'          => sanitize_text_field( isset( $notification['to'] ) ? $notification['to'] : '' ),
+				'from_email'  => sanitize_email( isset( $notification['from_email'] ) ? $notification['from_email'] : '' ),
+				'from_name'   => sanitize_text_field( isset( $notification['from_name'] ) ? $notification['from_name'] : '' ),
 				'reply_to'    => sanitize_text_field( isset( $notification['reply_to'] ) ? $notification['reply_to'] : '' ),
 				'subject'     => sanitize_text_field( isset( $notification['subject'] ) ? $notification['subject'] : '' ),
 				'message'     => sanitize_textarea_field( isset( $notification['message'] ) ? $notification['message'] : '' ),

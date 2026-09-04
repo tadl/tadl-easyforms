@@ -21,7 +21,7 @@
     status: 'draft',
     config: {
       fields: [],
-      notifications: [{ name: 'Site administrator', enabled: true, to: settings.adminEmail || '', reply_to: '', subject: 'New submission: {form_title}', message: '{all_fields}', conditional: emptyCondition() }],
+      notifications: [{ name: 'Site administrator', enabled: true, to: settings.adminEmail || '', from_email: settings.adminEmail || '', from_name: settings.siteName || '', reply_to: '', subject: 'New submission: {form_title}', message: '{all_fields}', conditional: emptyCondition() }],
       confirmation: { type: 'message', message: 'Thanks! Your submission has been received.', redirect: '' }
     }
   };
@@ -256,7 +256,7 @@
     state.config.notifications.forEach((route, index) => {
       const card = document.createElement('section');
       card.className = 'wef-notification';
-      card.innerHTML = `<div class="wef-notification-header"><h2>${escapeHtml(route.name || `Route ${index + 1}`)}</h2><button type="button" class="button-link-delete">Remove</button></div><label><input type="checkbox" data-route="enabled"${route.enabled ? ' checked' : ''}> Enabled</label>${inputRow('Route name', 'name', route.name)}${inputRow('Send to', 'to', route.to)}<p class="description">Use one or more fixed, comma-separated email addresses. Route by adding conditions below.</p>${inputRow('Reply-to', 'reply_to', route.reply_to)}${inputRow('Subject', 'subject', route.subject)}<label>Message<textarea data-route="message">${escapeHtml(route.message)}</textarea></label><p class="description">Merge tags: {all_fields}, {field:field_key}, {entry_id}, {form_title}, {site_name}</p><h3>Routing condition</h3>${conditionEditor(route.conditional, `notification-${index}`)}`;
+      card.innerHTML = `<div class="wef-notification-header"><h2>${escapeHtml(route.name || `Route ${index + 1}`)}</h2><button type="button" class="button-link-delete">Remove</button></div><label><input type="checkbox" data-route="enabled"${route.enabled ? ' checked' : ''}> Enabled</label>${inputRow('Route name', 'name', route.name)}${inputRow('Send to', 'to', route.to)}<p class="description">Use one or more fixed, comma-separated email addresses. Route by adding conditions below.</p>${inputRow('From email', 'from_email', route.from_email, 'email')}<p class="description">Use an address authorized by your mail server. Blank uses the WordPress administrator email; mail plugins may override it.</p>${inputRow('From name', 'from_name', route.from_name)}${inputRow('Reply-to', 'reply_to', route.reply_to)}${inputRow('Subject', 'subject', route.subject)}<label>Message<textarea data-route="message">${escapeHtml(route.message)}</textarea></label><p class="description">Merge tags: {all_fields}, {field:field_key}, {entry_id}, {form_title}, {site_name}</p><h3>Routing condition</h3>${conditionEditor(route.conditional, `notification-${index}`)}`;
       card.querySelector('.button-link-delete').addEventListener('click', () => { state.config.notifications.splice(index, 1); renderNotifications(); });
       card.querySelectorAll('[data-setting], [data-route]').forEach((input) => {
         const name = input.dataset.route || input.dataset.setting;
@@ -268,7 +268,7 @@
     });
   };
   document.getElementById('wef-add-notification').addEventListener('click', () => {
-    state.config.notifications.push({ name: `Route ${state.config.notifications.length + 1}`, enabled: true, to: '', reply_to: '', subject: 'New submission: {form_title}', message: '{all_fields}', conditional: emptyCondition() });
+    state.config.notifications.push({ name: `Route ${state.config.notifications.length + 1}`, enabled: true, to: '', from_email: settings.adminEmail || '', from_name: settings.siteName || '', reply_to: '', subject: 'New submission: {form_title}', message: '{all_fields}', conditional: emptyCondition() });
     renderNotifications();
   });
 

@@ -57,7 +57,13 @@ final class WP_EasyForms_Notification_Service {
 			$subject = $this->single_line( $this->merge( $notification['subject'], $form, $entry_id, $values ) );
 			$message = $this->merge( $notification['message'], $form, $entry_id, $values );
 			$headers = array( 'Content-Type: text/plain; charset=UTF-8' );
-			$reply   = $this->recipients( $this->merge( $notification['reply_to'], $form, $entry_id, $values ) );
+			$from    = isset( $notification['from_email'] ) ? sanitize_email( $notification['from_email'] ) : '';
+			$from    = is_email( $from ) ? $from : sanitize_email( get_option( 'admin_email' ) );
+			if ( is_email( $from ) ) {
+				$from_name = $this->sender_name( ! empty( $notification['from_name'] ) ? $notification['from_name'] : get_bloginfo( 'name' ) );
+				$headers[] = $from_name ? 'From: ' . $from_name . ' <' . $from . '>' : 'From: ' . $from;
+			}
+			$reply = $this->recipients( $this->merge( $notification['reply_to'], $form, $entry_id, $values ) );
 			if ( $reply ) {
 				$headers[] = 'Reply-To: ' . $reply[0];
 			}
@@ -79,6 +85,12 @@ final class WP_EasyForms_Notification_Service {
 	/** @return string */
 	private function single_line( $value ) {
 		return trim( str_replace( array( "\r", "\n" ), ' ', (string) $value ) );
+	}
+
+	/** @return string */
+	private function sender_name( $value ) {
+		$name = sanitize_text_field( $this->single_line( $value ) );
+		return trim( str_replace( array( '<', '>', '"', ',' ), '', $name ) );
 	}
 
 	/** @return string */

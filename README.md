@@ -7,7 +7,7 @@ WP EasyForms is a self-hosted WordPress form builder for organizations that need
 - Drag-and-drop (plus keyboard-friendly click and move button) form builder.
 - Text, email, paragraph, dropdown, radio, checkbox, number, phone, URL, date, and hidden fields.
 - Multi-rule `all`/`any` conditional display with show and hide actions.
-- Multiple email routes, each with its own multi-rule conditions, recipients, reply-to, subject, and message.
+- Multiple email routes, each with its own multi-rule conditions, recipients, sender, reply-to, subject, and message.
 - Merge tags: `{all_fields}`, `{field:field_key}`, `{entry_id}`, `{form_id}`, `{form_title}`, and `{site_name}`.
 - Private server-side entry storage, newest-entry browser, deletion, and CSV export.
 - Success messages or same-site redirect confirmations.
@@ -30,6 +30,7 @@ Only users with the `manage_easyforms` capability can manage forms and entries. 
 
 - Form definitions are non-public WordPress posts. Entry data is stored in the prefixed `easyforms_entries` table and is never exposed through a public read route.
 - Recipient fields accept only configured email addresses. Submission values cannot control recipients, which prevents email-relay abuse. A submitted email can be used as `Reply-To` after validation.
+- Each route can set a fixed From email and name. A blank From email uses the WordPress administrator email, and a mail-delivery plugin may override it with its authenticated sender.
 - The rate-limit key uses a salted one-way hash of the request address; raw IP addresses and user agents are not stored with entries.
 - Entries participate in WordPress core's personal-data export and erasure tools when the requested email appears as an exact stored value.
 - Form pages cached for more than seven days can serve an expired submission token. Purge the page cache after form changes and configure page-cache lifetime below seven days for pages containing forms.
