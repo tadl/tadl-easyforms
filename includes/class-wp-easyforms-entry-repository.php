@@ -81,6 +81,38 @@ final class WP_EasyForms_Entry_Repository {
 	}
 
 	/**
+	 * Find one entry by ID.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return array<string,mixed>|null
+	 */
+	public function find( $entry_id ) {
+		global $wpdb;
+
+		$table = $this->table_name();
+		$row   = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT id, form_id, status, values_json, user_id, created_at FROM {$table} WHERE id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				absint( $entry_id )
+			),
+			ARRAY_A
+		);
+
+		if ( ! is_array( $row ) ) {
+			return null;
+		}
+
+		$values         = json_decode( $row['values_json'], true );
+		$row['id']      = (int) $row['id'];
+		$row['form_id'] = (int) $row['form_id'];
+		$row['user_id'] = null === $row['user_id'] ? null : (int) $row['user_id'];
+		$row['values']  = is_array( $values ) ? $values : array();
+		unset( $row['values_json'] );
+
+		return $row;
+	}
+
+	/**
 	 * Delete one entry.
 	 *
 	 * @param int $entry_id Entry ID.

@@ -8,8 +8,8 @@ WP EasyForms is a self-hosted WordPress form builder for organizations that need
 - Text, email, paragraph, dropdown, radio, checkbox, number, phone, URL, date, and hidden fields.
 - Multi-rule `all`/`any` conditional display with show and hide actions.
 - Multiple email routes, each with its own multi-rule conditions, recipients, sender, reply-to, subject, and message.
-- Merge tags: `{all_fields}`, `{field:field_key}`, `{entry_id}`, `{form_id}`, `{form_title}`, and `{site_name}`.
-- Private server-side entry storage, newest-entry browser, deletion, and CSV export.
+- Merge tags: `{all_fields}`, `{field:field_key}`, `{entry_id}`, `{entry_url}`, `{form_id}`, `{form_title}`, and `{site_name}`.
+- Private server-side entry storage, protected individual entry links, paginated entry browsing, deletion, and CSV export.
 - Success messages or same-site redirect confirmations.
 - Public forms rendered with `[easyform id="123"]` (add `title="true"` to show the form title), with high-contrast WCAG-oriented defaults, prominent keyboard focus, and generous control targets.
 - Schema-based server validation, allow-listed choices, capability checks, signed submission tokens, a honeypot, and anonymous rate limiting.
@@ -73,4 +73,4 @@ Important extension hooks:
 
 ## Roadmap
 
-The next useful increments are file uploads with private storage, automatic retention policies, multi-page forms, reusable templates, entry search and pagination, and delivery logging/retry support. Payment and marketing integrations should be separate add-ons so the core plugin remains auditable and lightweight.
+The next useful increments are file uploads with private storage, automatic retention policies, multi-page forms, reusable templates, entry search, and delivery logging/retry support. Payment and marketing integrations should be separate add-ons so the core plugin remains auditable and lightweight.

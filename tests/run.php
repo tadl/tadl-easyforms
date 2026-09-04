@@ -34,6 +34,7 @@ function wp_salt() { return 'unit-test-only-salt'; }
 function wp_specialchars_decode( $value ) { return html_entity_decode( $value, ENT_QUOTES ); }
 function get_bloginfo() { return 'Example Site'; }
 function get_option( $name ) { return 'admin_email' === $name ? 'admin@example.com' : ''; }
+function admin_url( $path = '' ) { return 'https://example.com/wp-admin/' . ltrim( $path, '/' ); }
 
 $GLOBALS['wef_test_mail'] = array();
 $GLOBALS['wef_test_actions'] = array();
@@ -106,7 +107,7 @@ $form = array(
 	'config' => array(
 		'fields' => array( array( 'key' => 'email', 'label' => 'Email' ), array( 'key' => 'department', 'label' => 'Department' ) ),
 		'notifications' => array(
-			array( 'enabled' => true, 'to' => 'it@example.com', 'from_email' => 'forms@example.com', 'from_name' => 'Example Forms', 'reply_to' => '{field:email}', 'subject' => '{form_title}', 'message' => '{all_fields}', 'conditional' => array( 'enabled' => true, 'action' => 'show', 'relation' => 'all', 'rules' => array( array( 'field' => 'department', 'operator' => 'equals', 'value' => 'it' ) ) ) ),
+			array( 'enabled' => true, 'to' => 'it@example.com', 'from_email' => 'forms@example.com', 'from_name' => 'Example Forms', 'reply_to' => '{field:email}', 'subject' => '{form_title}', 'message' => "View entry: {entry_url}\n{all_fields}", 'conditional' => array( 'enabled' => true, 'action' => 'show', 'relation' => 'all', 'rules' => array( array( 'field' => 'department', 'operator' => 'equals', 'value' => 'it' ) ) ) ),
 			array( 'enabled' => true, 'to' => '{field:email}', 'reply_to' => '', 'subject' => 'Unsafe', 'message' => '', 'conditional' => array( 'enabled' => false ) ),
 		),
 	),
@@ -116,6 +117,7 @@ expect( 1 === count( $GLOBALS['wef_test_mail'] ), 'Only a configured recipient s
 expect( array( 'it@example.com' ) === $GLOBALS['wef_test_mail'][0]['to'], 'Conditional route should use the fixed recipient.' );
 expect( in_array( 'Reply-To: alice@example.com', $GLOBALS['wef_test_mail'][0]['headers'], true ), 'A validated reply-to merge tag should be supported.' );
 expect( in_array( 'From: Example Forms <forms@example.com>', $GLOBALS['wef_test_mail'][0]['headers'], true ), 'A configured sender should be included in the mail headers.' );
+expect( false !== strpos( $GLOBALS['wef_test_mail'][0]['message'], 'https://example.com/wp-admin/admin.php?page=wp-easyforms-entries&entry_id=9' ), 'The entry URL merge tag should link to the protected admin entry.' );
 expect( 1 === count( $GLOBALS['wef_test_actions'] ) && 'invalid_recipients' === $GLOBALS['wef_test_actions'][0][4], 'A recipient merge tag should be rejected.' );
 
 $fallback_form = $form;
