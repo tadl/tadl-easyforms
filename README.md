@@ -11,7 +11,7 @@ WP EasyForms is a self-hosted WordPress form builder for organizations that need
 - Merge tags: `{all_fields}`, `{field:field_key}`, `{entry_id}`, `{form_id}`, `{form_title}`, and `{site_name}`.
 - Private server-side entry storage, newest-entry browser, deletion, and CSV export.
 - Success messages or same-site redirect confirmations.
-- Public forms rendered with `[easyform id="123"]` (add `title="true"` to show the form title).
+- Public forms rendered with `[easyform id="123"]` (add `title="true"` to show the form title), with high-contrast WCAG-oriented defaults, prominent keyboard focus, and generous control targets.
 - Schema-based server validation, allow-listed choices, capability checks, signed submission tokens, a honeypot, and anonymous rate limiting.
 
 This is an initial focused release, not feature parity with every WPForms Pro add-on. Payments, uploads, signatures, surveys, multi-page forms, integrations, entry editing, and reusable templates are not implemented yet.

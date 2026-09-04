@@ -59,11 +59,15 @@
       event.preventDefault();
       root.querySelectorAll('.wp-easyforms__error').forEach((node) => { node.textContent = ''; });
       root.querySelectorAll('[aria-invalid]').forEach((node) => node.removeAttribute('aria-invalid'));
+      status.classList.remove('is-success', 'is-error');
+      status.setAttribute('role', 'status');
       status.textContent = '';
 
       if (!form.reportValidity()) return;
       const button = form.querySelector('[type="submit"]');
       button.disabled = true;
+      form.setAttribute('aria-busy', 'true');
+      status.textContent = 'Submitting…';
       try {
         const response = await fetch(config.endpoint, {
           method: 'POST',
@@ -93,10 +97,13 @@
         status.focus();
       } catch (error) {
         status.classList.remove('is-success');
+        status.classList.add('is-error');
+        status.setAttribute('role', 'alert');
         status.textContent = error.message;
         status.focus();
       } finally {
         button.disabled = false;
+        form.removeAttribute('aria-busy');
       }
     });
   });
