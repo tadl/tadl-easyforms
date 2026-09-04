@@ -4,7 +4,7 @@
  * Description:       Secure drag-and-drop forms with stored entries, conditional fields, and routed notifications.
  * Version:           0.1.0
  * Requires at least: 6.4
- * Requires PHP:      7.4
+ * Requires PHP:      8.1
  * Author:            Traverse Area District Library
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html

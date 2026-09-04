@@ -50,7 +50,7 @@ Never trust a forwarded-IP header unless the web server has validated it against
 
 ## Development
 
-Requirements: PHP 7.4+ and Composer.
+Requirements: PHP 8.1+ and Composer. Composer resolves development dependencies against PHP 8.1 so the lockfile remains installable on the production runtime.
 
 ```sh
 composer install
