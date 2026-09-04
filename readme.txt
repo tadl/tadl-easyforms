@@ -2,7 +2,7 @@
 Tags: forms, form builder, conditional logic, entries, email
 Requires at least: 6.4
 Requires PHP: 8.1
-Stable tag: 0.1.6
+Stable tag: 0.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,9 @@ Use `[easyform id="123"]` to embed a published form.
 4. Place the form shortcode on a page.
 
 == Changelog ==
+
+= 0.1.7 =
+* Simplify form navigation with a Back to Forms action and consistent Forms menu highlighting.
 
 = 0.1.6 =
 * Add protected, linkable entry views, an entry URL notification merge tag, and paginated entry browsing.

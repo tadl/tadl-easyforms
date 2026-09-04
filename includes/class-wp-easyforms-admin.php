@@ -27,6 +27,8 @@ final class WP_EasyForms_Admin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_post_wp_easyforms_export', array( $this, 'export_entries' ) );
 		add_action( 'admin_post_wp_easyforms_delete_entry', array( $this, 'delete_entry' ) );
+		add_filter( 'parent_file', array( $this, 'highlight_forms_menu' ) );
+		add_filter( 'submenu_file', array( $this, 'highlight_forms_submenu' ) );
 	}
 
 	/** @return void */
@@ -43,6 +45,31 @@ final class WP_EasyForms_Admin {
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Forms', 'wp-easyforms' ), esc_html__( 'Forms', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms', array( $this, 'forms_page' ) );
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Form Builder', 'wp-easyforms' ), esc_html__( 'Add New', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-builder', array( $this, 'builder_page' ) );
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Entries', 'wp-easyforms' ), esc_html__( 'Entries', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-entries', array( $this, 'entries_page' ) );
+		remove_submenu_page( 'wp-easyforms', 'wp-easyforms-builder' );
+	}
+
+	/**
+	 * Keep the EasyForms parent menu selected on the hidden builder screen.
+	 *
+	 * @param string $parent_file Current parent menu slug.
+	 * @return string
+	 */
+	public function highlight_forms_menu( $parent_file ) {
+		global $plugin_page;
+
+		return 'wp-easyforms-builder' === $plugin_page ? 'wp-easyforms' : $parent_file;
+	}
+
+	/**
+	 * Highlight Forms while adding or editing a form.
+	 *
+	 * @param string|null $submenu_file Current submenu slug.
+	 * @return string|null
+	 */
+	public function highlight_forms_submenu( $submenu_file ) {
+		global $plugin_page;
+
+		return 'wp-easyforms-builder' === $plugin_page ? 'wp-easyforms' : $submenu_file;
 	}
 
 	/** @return void */
@@ -111,7 +138,10 @@ final class WP_EasyForms_Admin {
 		?>
 		<div class="wrap wef-builder-wrap">
 			<div class="wef-builder-header">
-				<h1><?php echo esc_html__( 'EasyForms Builder', 'wp-easyforms' ); ?></h1>
+				<div>
+					<h1 class="wp-heading-inline"><?php echo esc_html__( 'EasyForms Builder', 'wp-easyforms' ); ?></h1>
+					<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms' ) ); ?>"><?php echo esc_html__( 'Back to Forms', 'wp-easyforms' ); ?></a>
+				</div>
 				<div><span id="wef-save-status" role="status" aria-live="polite"></span> <button type="button" class="button button-primary" id="wef-save"><?php echo esc_html__( 'Save Form', 'wp-easyforms' ); ?></button></div>
 			</div>
 			<div class="wef-builder">
