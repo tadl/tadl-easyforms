@@ -154,25 +154,29 @@ final class WP_EasyForms_Admin {
 				<div><span id="wef-save-status" role="status" aria-live="polite"></span> <button type="button" class="button button-primary" id="wef-save"><?php echo esc_html__( 'Save Form', 'wp-easyforms' ); ?></button></div>
 			</div>
 			<div class="wef-builder">
-				<aside class="wef-palette" aria-label="<?php echo esc_attr__( 'Available fields', 'wp-easyforms' ); ?>">
+				<aside class="wef-palette" data-field-tool aria-label="<?php echo esc_attr__( 'Available fields', 'wp-easyforms' ); ?>">
 					<h2><?php echo esc_html__( 'Fields', 'wp-easyforms' ); ?></h2>
 					<p><?php echo esc_html__( 'Drag a field into the form or click to add it.', 'wp-easyforms' ); ?></p>
 					<div id="wef-field-palette"></div>
-					<h2><?php echo esc_html__( 'Form settings', 'wp-easyforms' ); ?></h2>
-					<label><?php echo esc_html__( 'Title', 'wp-easyforms' ); ?><input id="wef-title" type="text"></label>
-					<label><?php echo esc_html__( 'Status', 'wp-easyforms' ); ?><select id="wef-status"><option value="publish"><?php echo esc_html__( 'Published', 'wp-easyforms' ); ?></option><option value="draft"><?php echo esc_html__( 'Draft', 'wp-easyforms' ); ?></option></select></label>
 				</aside>
 				<main class="wef-canvas-column">
 					<div class="wef-tabs" role="tablist">
-						<button class="is-active" type="button" data-tab="fields"><?php echo esc_html__( 'Fields', 'wp-easyforms' ); ?></button>
-						<button type="button" data-tab="notifications"><?php echo esc_html__( 'Notifications', 'wp-easyforms' ); ?></button>
-						<button type="button" data-tab="confirmation"><?php echo esc_html__( 'Confirmation', 'wp-easyforms' ); ?></button>
+						<button class="is-active" id="wef-tab-fields" type="button" role="tab" aria-controls="wef-panel-fields" aria-selected="true" data-tab="fields"><?php echo esc_html__( 'Fields', 'wp-easyforms' ); ?></button>
+						<button id="wef-tab-notifications" type="button" role="tab" aria-controls="wef-panel-notifications" aria-selected="false" tabindex="-1" data-tab="notifications"><?php echo esc_html__( 'Notifications', 'wp-easyforms' ); ?></button>
+						<button id="wef-tab-confirmation" type="button" role="tab" aria-controls="wef-panel-confirmation" aria-selected="false" tabindex="-1" data-tab="confirmation"><?php echo esc_html__( 'Confirmation', 'wp-easyforms' ); ?></button>
 					</div>
-					<section class="wef-tab-panel" data-panel="fields"><div id="wef-canvas" class="wef-canvas"></div></section>
-					<section class="wef-tab-panel" data-panel="notifications" hidden><div id="wef-notifications"></div><button class="button" type="button" id="wef-add-notification"><?php echo esc_html__( 'Add notification route', 'wp-easyforms' ); ?></button></section>
-					<section class="wef-tab-panel" data-panel="confirmation" hidden><div id="wef-confirmation"></div></section>
+					<section class="wef-tab-panel" id="wef-panel-fields" role="tabpanel" aria-labelledby="wef-tab-fields" data-panel="fields"><div id="wef-canvas" class="wef-canvas"></div></section>
+					<section class="wef-tab-panel" id="wef-panel-notifications" role="tabpanel" aria-labelledby="wef-tab-notifications" data-panel="notifications" hidden><div id="wef-notifications"></div><button class="button" type="button" id="wef-add-notification"><?php echo esc_html__( 'Add notification route', 'wp-easyforms' ); ?></button></section>
+					<section class="wef-tab-panel" id="wef-panel-confirmation" role="tabpanel" aria-labelledby="wef-tab-confirmation" data-panel="confirmation" hidden><div id="wef-confirmation"></div></section>
 				</main>
-				<aside class="wef-settings" aria-label="<?php echo esc_attr__( 'Field settings', 'wp-easyforms' ); ?>"><div id="wef-field-settings"><p><?php echo esc_html__( 'Select a field to edit its settings.', 'wp-easyforms' ); ?></p></div></aside>
+				<div class="wef-sidebar">
+					<aside class="wef-form-settings" aria-label="<?php echo esc_attr__( 'Form settings', 'wp-easyforms' ); ?>">
+						<h2><?php echo esc_html__( 'Form settings', 'wp-easyforms' ); ?></h2>
+						<label><?php echo esc_html__( 'Title', 'wp-easyforms' ); ?><input id="wef-title" type="text"></label>
+						<label><?php echo esc_html__( 'Status', 'wp-easyforms' ); ?><select id="wef-status"><option value="publish"><?php echo esc_html__( 'Published', 'wp-easyforms' ); ?></option><option value="draft"><?php echo esc_html__( 'Draft', 'wp-easyforms' ); ?></option></select></label>
+					</aside>
+					<aside class="wef-settings" data-field-tool aria-label="<?php echo esc_attr__( 'Field settings', 'wp-easyforms' ); ?>"><div id="wef-field-settings"><p><?php echo esc_html__( 'Select a field to edit its settings.', 'wp-easyforms' ); ?></p></div></aside>
+				</div>
 			</div>
 		</div>
 		<?php

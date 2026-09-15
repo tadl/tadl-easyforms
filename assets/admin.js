@@ -279,12 +279,36 @@
     confirmationPanel.querySelectorAll('[data-confirmation]').forEach((input) => input.addEventListener('input', () => { confirmation[input.dataset.confirmation] = input.value; }));
   };
 
-  document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => {
-    document.querySelectorAll('[data-tab]').forEach((item) => item.classList.toggle('is-active', item === button));
+  const builder = document.querySelector('.wef-builder');
+  const tabButtons = Array.from(document.querySelectorAll('[data-tab]'));
+  const activateTab = (button) => {
+    const fieldsActive = button.dataset.tab === 'fields';
+    tabButtons.forEach((item) => {
+      const active = item === button;
+      item.classList.toggle('is-active', active);
+      item.setAttribute('aria-selected', String(active));
+      item.tabIndex = active ? 0 : -1;
+    });
     document.querySelectorAll('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== button.dataset.tab; });
+    builder.querySelectorAll('[data-field-tool]').forEach((tool) => { tool.hidden = !fieldsActive; });
+    builder.classList.toggle('is-content-mode', !fieldsActive);
     if (button.dataset.tab === 'notifications') renderNotifications();
     if (button.dataset.tab === 'confirmation') renderConfirmation();
-  }));
+  };
+  tabButtons.forEach((button, index) => {
+    button.addEventListener('click', () => activateTab(button));
+    button.addEventListener('keydown', (event) => {
+      let nextIndex = null;
+      if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabButtons.length;
+      if (event.key === 'Home') nextIndex = 0;
+      if (event.key === 'End') nextIndex = tabButtons.length - 1;
+      if (nextIndex === null) return;
+      event.preventDefault();
+      tabButtons[nextIndex].focus();
+      activateTab(tabButtons[nextIndex]);
+    });
+  });
 
   const titleInput = document.getElementById('wef-title');
   const statusInput = document.getElementById('wef-status');
