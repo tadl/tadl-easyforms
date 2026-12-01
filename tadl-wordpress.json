@@ -1,0 +1,12 @@
+{
+  "kind": "plugin",
+  "slug": "wp-easyforms",
+  "package_paths": [
+    "wp-easyforms.php",
+    "uninstall.php",
+    "assets/",
+    "includes/",
+    "readme.txt",
+    "README.md"
+  ]
+}

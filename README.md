@@ -24,24 +24,11 @@ This is an initial focused release, not feature parity with every WPForms Pro ad
 
 ## Installation and use
 
-1. Copy the `wp-easyforms` directory to `wp-content/plugins/` and activate **WP EasyForms**.
-2. Open **EasyForms → Add New**. Add fields, configure any conditional display rules, and save as Published.
-3. Add notification routes. Each route should use fixed recipient addresses; use conditions such as “department equals IT” to route to the right team.
-4. Copy the shortcode from **EasyForms → Forms** into a page or post.
-5. View or export submissions under **EasyForms → Entries**.
+Follow [the usage guide](https://wordpress.tools.tadl.org/plugins/wp-easyforms) to install the ZIP, build and embed a form, route email notifications and manage entries.
 
-Only users with the `manage_easyforms` capability can manage forms and entries. Activation grants that capability to the Administrator role; it can be delegated through a role-management plugin or custom code.
+## Plugin updates
 
-## Updating WP EasyForms
-
-**Sites running 0.1.10 or earlier** need one manual ZIP replacement to start receiving TADL updates. Repeat these steps on each WordPress installation that has an older copy.
-
-1. Download the published WP EasyForms ZIP (0.1.11 or later) from [TADL WordPress Tools](https://wordpress.tools.tadl.org/plugins/wp-easyforms).
-2. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**. Choose the ZIP and click **Install Now**.
-3. Check the installed and uploaded versions, then click **Replace current with uploaded**. This updates the plugin files in place and keeps your forms and entries.
-4. Under **Plugins → Installed Plugins**, verify that WP EasyForms is active and shows the uploaded version.
-
-**For subsequent releases**, keep WP EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the WP EasyForms row. You can also select WP EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
+See the [usage guide](https://wordpress.tools.tadl.org/plugins/wp-easyforms) for the one-time upgrade from older installations and how to check for later releases in WordPress.
 
 ## Security and privacy notes
 
