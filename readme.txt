@@ -21,6 +21,17 @@ Use `[easyform id="123"]` to embed a published form.
 3. Create and publish a form under EasyForms in the WordPress admin.
 4. Place the form shortcode on a page.
 
+= Updating WP EasyForms =
+
+**Sites running 0.1.10 or earlier** need one manual ZIP replacement to start receiving TADL updates. Repeat these steps on each WordPress installation that has an older copy.
+
+1. Download the published WP EasyForms ZIP (0.1.11 or later) from [TADL WordPress Tools](https://wordpress.tools.tadl.org/plugins/wp-easyforms).
+2. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**. Choose the ZIP and click **Install Now**.
+3. Check the installed and uploaded versions, then click **Replace current with uploaded**. This updates the plugin files in place and keeps your forms and entries.
+4. Under **Plugins → Installed Plugins**, verify that WP EasyForms is active and shows the uploaded version.
+
+**For subsequent releases**, keep WP EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the WP EasyForms row. You can also select WP EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
+
 == Changelog ==
 
 = 0.1.11 =
