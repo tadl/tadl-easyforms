@@ -2,7 +2,7 @@
 Tags: forms, form builder, conditional logic, entries, email
 Requires at least: 6.4
 Requires PHP: 8.1
-Stable tag: 0.1.10
+Stable tag: 0.1.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,9 @@ Use `[easyform id="123"]` to embed a published form.
 4. Place the form shortcode on a page.
 
 == Changelog ==
+
+= 0.1.11 =
+* Check TADL WordPress Tools for new releases and support manual and automatic updates from WordPress.
 
 = 0.1.10 =
 * Reorganize the builder so form settings have a dedicated sidebar card and field-only tools hide outside the Fields tab.

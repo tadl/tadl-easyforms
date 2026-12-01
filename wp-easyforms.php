@@ -2,7 +2,8 @@
 /**
  * Plugin Name:       WP EasyForms
  * Description:       Secure drag-and-drop forms with stored entries, conditional fields, and routed notifications.
- * Version:           0.1.10
+ * Version:           0.1.11
+ * Update URI:        https://wordpress.tools.tadl.org/plugins/wp-easyforms
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Traverse Area District Library
@@ -17,10 +18,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WP_EASYFORMS_VERSION', '0.1.10' );
+define( 'WP_EASYFORMS_VERSION', '0.1.11' );
 define( 'WP_EASYFORMS_FILE', __FILE__ );
 define( 'WP_EASYFORMS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WP_EASYFORMS_URL', plugin_dir_url( __FILE__ ) );
+
+( require WP_EASYFORMS_DIR . 'includes/tadl-plugin-updates.php' )( __FILE__ );
 
 require_once WP_EASYFORMS_DIR . 'includes/class-wp-easyforms-autoloader.php';
 
