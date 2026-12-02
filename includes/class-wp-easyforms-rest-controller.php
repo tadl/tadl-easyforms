@@ -22,14 +22,17 @@ final class WP_EasyForms_REST_Controller {
 	private $notifications;
 	/** @var WP_EasyForms_Submission_Token */
 	private $tokens;
+	/** @var WP_EasyForms_Turnstile */
+	private $turnstile;
 
 	/** Constructor. */
-	public function __construct( $forms, $entries, $validator, $notifications, $tokens ) {
+	public function __construct( $forms, $entries, $validator, $notifications, $tokens, $turnstile ) {
 		$this->forms         = $forms;
 		$this->entries       = $entries;
 		$this->validator     = $validator;
 		$this->notifications = $notifications;
 		$this->tokens        = $tokens;
+		$this->turnstile     = $turnstile;
 	}
 
 	/** @return void */
@@ -140,8 +143,17 @@ final class WP_EasyForms_REST_Controller {
 		}
 
 		$form_id = isset( $request['id'] ) ? absint( $request['id'] ) : 0;
-		if ( $form_id && ! $this->forms->find( $form_id ) ) {
+		$current = $form_id ? $this->forms->find( $form_id ) : null;
+		if ( $form_id && ! $current ) {
 			return new WP_Error( 'form_not_found', esc_html__( 'Form not found.', 'wp-easyforms' ), array( 'status' => 404 ) );
+		}
+		$was_enabled = true === ( $current['config']['turnstile_enabled'] ?? false );
+		if ( $was_enabled && ! is_bool( $params['config']['turnstile_enabled'] ?? null ) ) {
+			// Older builders and API clients omit this setting when editing a form.
+			$data['config']['turnstile_enabled'] = true;
+		}
+		if ( $data['config']['turnstile_enabled'] && ! $was_enabled && '' === $this->turnstile->site_key() ) {
+			return new WP_Error( 'turnstile_not_configured', esc_html__( 'Set up your keys in EasyForms → Turnstile before enabling spam verification.', 'wp-easyforms' ), array( 'status' => 400 ) );
 		}
 
 		$result = $this->forms->save( $data, $form_id );
@@ -185,6 +197,12 @@ final class WP_EasyForms_REST_Controller {
 		$values     = $this->validator->submission( $form['config']['fields'], $raw_values );
 		if ( is_wp_error( $values ) ) {
 			return $values;
+		}
+		if ( true === ( $form['config']['turnstile_enabled'] ?? false ) ) {
+			$verified = $this->turnstile->validate( $payload['turnstile_token'] ?? null );
+			if ( is_wp_error( $verified ) ) {
+				return $verified;
+			}
 		}
 
 		$entry_id = $this->entries->create( $form_id, $values );

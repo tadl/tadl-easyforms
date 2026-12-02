@@ -14,16 +14,20 @@ final class WP_EasyForms_Admin {
 	private $forms;
 	/** @var WP_EasyForms_Entry_Repository */
 	private $entries;
+	/** @var WP_EasyForms_Turnstile */
+	private $turnstile;
 
 	/** Constructor. */
-	public function __construct( $forms, $entries ) {
-		$this->forms   = $forms;
-		$this->entries = $entries;
+	public function __construct( $forms, $entries, $turnstile ) {
+		$this->forms     = $forms;
+		$this->entries   = $entries;
+		$this->turnstile = $turnstile;
 	}
 
 	/** @return void */
 	public function register_hooks() {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
+		add_action( 'admin_init', array( $this, 'register_turnstile_setting' ) );
 		add_action( 'admin_head', array( $this, 'hide_builder_menu_item' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_post_wp_easyforms_export', array( $this, 'export_entries' ) );
@@ -46,6 +50,111 @@ final class WP_EasyForms_Admin {
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Forms', 'wp-easyforms' ), esc_html__( 'Forms', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms', array( $this, 'forms_page' ) );
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Entries', 'wp-easyforms' ), esc_html__( 'Entries', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-entries', array( $this, 'entries_page' ) );
 		add_submenu_page( 'wp-easyforms', esc_html__( 'Form Builder', 'wp-easyforms' ), esc_html__( 'Add New', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-builder', array( $this, 'builder_page' ) );
+		add_submenu_page( 'wp-easyforms', esc_html__( 'EasyForms Turnstile', 'wp-easyforms' ), esc_html__( 'Turnstile', 'wp-easyforms' ), 'manage_options', 'wp-easyforms-turnstile', array( $this, 'turnstile_page' ) );
+	}
+
+	/** @return void */
+	public function register_turnstile_setting() {
+		register_setting(
+			WP_EasyForms_Turnstile::KEYS_OPTION,
+			WP_EasyForms_Turnstile::KEYS_OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_turnstile_keys' ),
+			)
+		);
+	}
+
+	/**
+	 * Keep the installed key pair together and preserve the secret on a blank edit.
+	 *
+	 * @param mixed $value Submitted keys.
+	 * @return array<string,string>
+	 */
+	public function sanitize_turnstile_keys( $value ) {
+		$saved = (array) get_option( WP_EasyForms_Turnstile::KEYS_OPTION, array() );
+		if ( ! is_array( $value ) ) {
+			return $saved;
+		}
+		if ( '1' === ( $value['remove'] ?? '' ) ) {
+			return array();
+		}
+
+		$site_key   = sanitize_text_field( $value['site_key'] ?? '' );
+		$secret_key = sanitize_text_field( $value['secret_key'] ?? '' );
+		if ( '' === $secret_key && ( $saved['site_key'] ?? '' ) === $site_key ) {
+			return $saved;
+		}
+		if ( '' === $site_key || '' === $secret_key ) {
+			add_settings_error( WP_EasyForms_Turnstile::KEYS_OPTION, 'incomplete_keys', __( 'Enter both keys to set up Turnstile or change the site key.', 'wp-easyforms' ) );
+			return $saved;
+		}
+
+		return array(
+			'site_key'   => $site_key,
+			'secret_key' => $secret_key,
+		);
+	}
+
+	/** @return void */
+	public function turnstile_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to configure Turnstile.', 'wp-easyforms' ) );
+		}
+
+		$option_name = WP_EasyForms_Turnstile::KEYS_OPTION;
+		$keys        = (array) get_option( $option_name, array() );
+		?>
+		<div class="wrap">
+			<h1><?php echo esc_html__( 'EasyForms Turnstile', 'wp-easyforms' ); ?></h1>
+			<p><?php echo esc_html__( 'Save the keys once for this site. Then enable Turnstile on the forms you want to protect.', 'wp-easyforms' ); ?></p>
+			<?php $this->turnstile_widget_steps(); ?>
+			<?php settings_errors(); ?>
+			<form method="post" action="options.php">
+				<?php settings_fields( $option_name ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="wef-turnstile-site-key"><?php echo esc_html__( 'Site key', 'wp-easyforms' ); ?></label></th>
+						<td><input class="regular-text" id="wef-turnstile-site-key" name="<?php echo esc_attr( $option_name ); ?>[site_key]" type="text" autocomplete="off" spellcheck="false" value="<?php echo esc_attr( $keys['site_key'] ?? '' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="wef-turnstile-secret-key"><?php echo esc_html__( 'Secret key', 'wp-easyforms' ); ?></label></th>
+						<td>
+							<input class="regular-text" id="wef-turnstile-secret-key" name="<?php echo esc_attr( $option_name ); ?>[secret_key]" type="password" autocomplete="new-password" spellcheck="false" aria-describedby="wef-turnstile-secret-description">
+							<p class="description" id="wef-turnstile-secret-description">
+								<?php if ( ! empty( $keys['secret_key'] ) ) : ?>
+									<?php echo esc_html__( 'A secret key is saved. Leave this field blank to keep it.', 'wp-easyforms' ); ?>
+								<?php else : ?>
+									<?php echo esc_html__( 'WordPress uses this key to verify Turnstile challenges.', 'wp-easyforms' ); ?>
+								<?php endif; ?>
+							</p>
+						</td>
+					</tr>
+					<?php if ( ! empty( $keys ) ) : ?>
+						<tr>
+							<th scope="row"><?php echo esc_html__( 'Remove keys', 'wp-easyforms' ); ?></th>
+							<td>
+								<label><input name="<?php echo esc_attr( $option_name ); ?>[remove]" type="checkbox" value="1" aria-describedby="wef-turnstile-remove-description"> <?php echo esc_html__( 'Remove the saved Turnstile keys', 'wp-easyforms' ); ?></label>
+								<p class="description" id="wef-turnstile-remove-description"><?php echo esc_html__( 'Forms with Turnstile enabled will stop accepting submissions until you restore the keys or turn off Turnstile on those forms.', 'wp-easyforms' ); ?></p>
+							</td>
+						</tr>
+					<?php endif; ?>
+				</table>
+				<?php submit_button(); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	/** @return void */
+	private function turnstile_widget_steps() {
+		?>
+		<ol>
+			<li><a href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank" rel="noopener noreferrer"><?php echo esc_html__( 'Open Cloudflare Turnstile (opens in a new tab)', 'wp-easyforms' ); ?></a> <?php echo esc_html__( 'Choose Add widget and give it a name, such as EasyForms.', 'wp-easyforms' ); ?></li>
+			<li><?php /* translators: %s: The public hostname of the WordPress site. */ echo esc_html( sprintf( __( 'Under Hostname Management, add %s. Use the hostname only, without a scheme, port, or path.', 'wp-easyforms' ), $this->turnstile->hostname() ) ); ?></li>
+			<li><?php echo esc_html__( 'Select Managed mode. Leave “Skip future security rule challenges for verified visitors” (pre-clearance) off. Choose Create and copy the Site key and Secret key.', 'wp-easyforms' ); ?></li>
+		</ol>
+		<?php
 	}
 
 	/**
@@ -174,6 +283,18 @@ final class WP_EasyForms_Admin {
 						<h2><?php echo esc_html__( 'Form settings', 'wp-easyforms' ); ?></h2>
 						<label><?php echo esc_html__( 'Title', 'wp-easyforms' ); ?><input id="wef-title" type="text"></label>
 						<label><?php echo esc_html__( 'Status', 'wp-easyforms' ); ?><select id="wef-status"><option value="publish"><?php echo esc_html__( 'Published', 'wp-easyforms' ); ?></option><option value="draft"><?php echo esc_html__( 'Draft', 'wp-easyforms' ); ?></option></select></label>
+						<div class="wef-turnstile-setting">
+							<label><input id="wef-turnstile-enabled" type="checkbox"> <?php echo esc_html__( 'Protect this form with Turnstile', 'wp-easyforms' ); ?></label>
+							<details<?php echo '' === $this->turnstile->site_key() ? ' open' : ''; ?>>
+								<summary><?php echo esc_html__( 'Turnstile setup', 'wp-easyforms' ); ?></summary>
+								<?php $this->turnstile_widget_steps(); ?>
+								<?php if ( current_user_can( 'manage_options' ) ) : ?>
+									<p><?php echo esc_html__( 'Save the keys on the Turnstile settings page, then enable protection here and save this form.', 'wp-easyforms' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-turnstile' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html__( 'Turnstile settings (opens in a new tab)', 'wp-easyforms' ); ?></a></p>
+								<?php else : ?>
+									<p><?php echo esc_html__( 'Ask a site administrator to save the keys in EasyForms → Turnstile before enabling protection on this form.', 'wp-easyforms' ); ?></p>
+								<?php endif; ?>
+							</details>
+						</div>
 					</aside>
 					<aside class="wef-settings" data-field-tool aria-label="<?php echo esc_attr__( 'Field settings', 'wp-easyforms' ); ?>"><div id="wef-field-settings"><p><?php echo esc_html__( 'Select a field to edit its settings.', 'wp-easyforms' ); ?></p></div></aside>
 				</div>

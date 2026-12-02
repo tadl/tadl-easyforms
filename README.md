@@ -19,8 +19,9 @@ This is not an attempt to reproduce every feature, integration, or upsell found 
 - Success messages or same-site redirect confirmations.
 - Public forms rendered with `[easyform id="123"]` (add `title="true"` to show the form title), with high-contrast WCAG-oriented defaults, prominent keyboard focus, and generous control targets.
 - Schema-based server validation, allow-listed choices, capability checks, signed submission tokens, a honeypot, and anonymous rate limiting.
+- Optional Cloudflare Turnstile protection per form, with setup instructions in the builder.
 
-This is an initial focused release, not feature parity with every WPForms Pro add-on. Payments, uploads, signatures, surveys, multi-page forms, integrations, entry editing, and reusable templates are not implemented yet.
+This is an initial focused release, not feature parity with every WPForms Pro add-on. Payments, uploads, signatures, surveys, multi-page forms, entry editing, and reusable templates are not implemented yet.
 
 ## Installation and use
 
@@ -38,6 +39,7 @@ See the [usage guide](https://wordpress.tools.tadl.org/plugins/wp-easyforms) for
 - The rate-limit key uses a salted one-way hash of the request address; raw IP addresses and user agents are not stored with entries.
 - Entries participate in WordPress core's personal-data export and erasure tools when the requested email appears as an exact stored value.
 - Form pages cached for more than seven days can serve an expired submission token. Purge the page cache after form changes and configure page-cache lifetime below seven days for pages containing forms.
+- Protected forms load Cloudflare Turnstile on submission. Sites with a restrictive content security policy should allow the Turnstile script and frame. [Cloudflare content security policy guide](https://developers.cloudflare.com/turnstile/reference/content-security-policy/)
 - CSV values beginning with spreadsheet formula characters are prefixed with an apostrophe.
 - Deactivation and uninstall do not remove forms or entries. Data removal is intentionally explicit to avoid accidental loss.
 - Form entries can contain personal data. Site owners should set an appropriate retention policy and disclose collection in their privacy notice.

@@ -6,6 +6,7 @@ Build and publish forms in WordPress, then review the submissions on your own si
 - Collect text, paragraphs, email addresses, phone numbers, URLs, numbers and dates. Offer dropdowns, radio buttons and checkboxes, or include hidden fields.
 - Show or hide fields based on answers. Combine rules so that all or any of them must match.
 - Embed a published form with `[easyform id="123"]`. Choose a confirmation message or send the visitor to another page on the same site.
+- Enable Cloudflare Turnstile on forms that need additional protection from automated submissions.
 
 ## Route notifications
 

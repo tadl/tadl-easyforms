@@ -50,6 +50,7 @@
 .wp-easyforms__status.is-success { background: #effaf2; border-left-color: #006b2d; }
 .wp-easyforms__status.is-error { background: #fff2f2; border-left-color: var(--wef-error); }
 .wp-easyforms__honeypot { left: -10000px; position: absolute; top: auto; }
+.wp-easyforms__turnstile:not(:empty) { margin-bottom: .75rem; }
 .wp-easyforms__submit {
   background: var(--wef-button);
   border: 2px solid var(--wef-button);

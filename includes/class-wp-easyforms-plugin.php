@@ -49,6 +49,7 @@ final class WP_EasyForms_Plugin {
 		$validator        = new WP_EasyForms_Validator( $conditions );
 		$notifications    = new WP_EasyForms_Notification_Service( $conditions );
 		$tokens           = new WP_EasyForms_Submission_Token();
+		$turnstile        = new WP_EasyForms_Turnstile();
 
 		$form_repository->register_hooks();
 
@@ -57,18 +58,19 @@ final class WP_EasyForms_Plugin {
 			$entry_repository,
 			$validator,
 			$notifications,
-			$tokens
+			$tokens,
+			$turnstile
 		);
 		$rest->register_hooks();
 
-		$shortcode = new WP_EasyForms_Shortcode( $form_repository, $tokens );
+		$shortcode = new WP_EasyForms_Shortcode( $form_repository, $tokens, $turnstile );
 		$shortcode->register_hooks();
 
 		$privacy = new WP_EasyForms_Privacy( $form_repository, $entry_repository );
 		$privacy->register_hooks();
 
 		if ( is_admin() ) {
-			$admin = new WP_EasyForms_Admin( $form_repository, $entry_repository );
+			$admin = new WP_EasyForms_Admin( $form_repository, $entry_repository, $turnstile );
 			$admin->register_hooks();
 		}
 	}

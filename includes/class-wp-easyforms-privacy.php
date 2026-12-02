@@ -26,6 +26,17 @@ final class WP_EasyForms_Privacy {
 	public function register_hooks() {
 		add_filter( 'wp_privacy_personal_data_exporters', array( $this, 'register_exporter' ) );
 		add_filter( 'wp_privacy_personal_data_erasers', array( $this, 'register_eraser' ) );
+		add_action( 'admin_init', array( $this, 'add_policy_text' ) );
+	}
+
+	/** @return void */
+	public function add_policy_text() {
+		wp_add_privacy_policy_content(
+			'WP EasyForms',
+			'<p>' . esc_html__( 'Suggested text for sites that enable Turnstile on an EasyForms form.', 'wp-easyforms' ) . '</p><p>' .
+			esc_html__( 'Some forms use Cloudflare Turnstile to check for automated submissions. When you submit one of these forms, Cloudflare processes browser and network signals, such as your IP address and browser information. EasyForms sends a verification token to Cloudflare and keeps the form answers on this site.', 'wp-easyforms' ) .
+			' <a href="https://www.cloudflare.com/turnstile-privacy-policy/">' . esc_html__( 'Cloudflare Turnstile Privacy Addendum', 'wp-easyforms' ) . '</a></p>'
+		);
 	}
 
 	/** @return array<string,mixed> */

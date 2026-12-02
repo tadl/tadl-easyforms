@@ -46,10 +46,110 @@
     });
   };
 
+  const turnstileScriptURL = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+  let turnstileReady;
+
+  const loadTurnstile = () => {
+    if (turnstileReady) return turnstileReady;
+
+    turnstileReady = new Promise((resolve, reject) => {
+      const existingScript = document.querySelector(`script[src^="${turnstileScriptURL}"]`);
+      const script = existingScript || document.createElement('script');
+      const cleanup = () => {
+        window.clearTimeout(timeout);
+        script.removeEventListener('load', loaded);
+        script.removeEventListener('error', failed);
+      };
+      const failed = () => {
+        cleanup();
+        if (!existingScript) script.remove();
+        reject(new Error('Turnstile script unavailable.'));
+      };
+      const loaded = () => {
+        const api = window.turnstile;
+        if (!api || typeof api.render !== 'function') {
+          failed();
+          return;
+        }
+        cleanup();
+        resolve(api);
+      };
+      const timeout = window.setTimeout(failed, 15000);
+
+      if (window.turnstile) {
+        loaded();
+      } else {
+        script.addEventListener('load', loaded);
+        script.addEventListener('error', failed);
+        if (!existingScript) {
+          script.async = true;
+          script.src = `${turnstileScriptURL}?render=explicit`;
+          document.head.append(script);
+        }
+      }
+    }).catch((error) => {
+      turnstileReady = undefined;
+      throw error;
+    });
+
+    return turnstileReady;
+  };
+
+  const verifyTurnstile = async (container, config, status) => {
+    const { siteKey, action, messages } = config;
+    if (!siteKey) throw new Error(messages.unavailable);
+
+    status.textContent = messages.checking;
+    const api = await loadTurnstile().catch(() => { throw new Error(messages.unavailable); });
+    let widgetId;
+    let timeout;
+
+    try {
+      return await new Promise((resolve, reject) => {
+        const retry = () => reject(new Error(messages.retry));
+        const unavailable = () => reject(new Error(messages.unavailable));
+        timeout = window.setTimeout(unavailable, 20000);
+
+        try {
+          widgetId = api.render(container, {
+            sitekey: siteKey,
+            action,
+            appearance: 'interaction-only',
+            execution: 'execute',
+            size: 'compact',
+            retry: 'never',
+            'refresh-expired': 'never',
+            'refresh-timeout': 'never',
+            'response-field': false,
+            callback: (token) => { if (token) resolve(token); else retry(); },
+            'before-interactive-callback': () => {
+              window.clearTimeout(timeout);
+              timeout = window.setTimeout(retry, 180000);
+              status.textContent = messages.challenge;
+              container.focus();
+            },
+            'error-callback': () => { unavailable(); return true; },
+            'expired-callback': retry,
+            'timeout-callback': retry,
+            'unsupported-callback': unavailable
+          });
+          api.execute(widgetId);
+        } catch (error) {
+          unavailable();
+        }
+      });
+    } finally {
+      window.clearTimeout(timeout);
+      // A fresh widget on each attempt keeps expired or redeemed tokens out of retries.
+      if (widgetId) api.remove(widgetId);
+    }
+  };
+
   document.querySelectorAll('.wp-easyforms[data-config]').forEach((root) => {
     const config = JSON.parse(root.dataset.config);
     const form = root.querySelector('form');
     const status = root.querySelector('.wp-easyforms__status');
+    const button = form.querySelector('[type="submit"]');
     const refresh = () => updateConditions(root, config, valuesFor(form));
     form.addEventListener('input', refresh);
     form.addEventListener('change', refresh);
@@ -57,6 +157,7 @@
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (button.disabled) return;
       root.querySelectorAll('.wp-easyforms__error').forEach((node) => { node.textContent = ''; });
       root.querySelectorAll('[aria-invalid]').forEach((node) => node.removeAttribute('aria-invalid'));
       status.classList.remove('is-success', 'is-error');
@@ -64,15 +165,27 @@
       status.textContent = '';
 
       if (!form.reportValidity()) return;
-      const button = form.querySelector('[type="submit"]');
       button.disabled = true;
-      form.setAttribute('aria-busy', 'true');
-      status.textContent = 'Submitting…';
       try {
+        let turnstileToken;
+        if (config.turnstile) {
+          const container = root.querySelector('.wp-easyforms__turnstile');
+          turnstileToken = await verifyTurnstile(container, config.turnstile, status);
+          status.textContent = '';
+          if (!form.reportValidity()) return;
+        }
+
+        form.setAttribute('aria-busy', 'true');
+        status.textContent = 'Submitting…';
         const response = await fetch(config.endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: config.token, website: form.elements.website.value, values: valuesFor(form) })
+          body: JSON.stringify({
+            token: config.token,
+            website: form.elements.website.value,
+            values: valuesFor(form),
+            turnstile_token: turnstileToken
+          })
         });
         const body = await response.json();
         if (!response.ok) {
@@ -106,5 +219,7 @@
         form.removeAttribute('aria-busy');
       }
     });
+
+    if (config.turnstile) button.disabled = false;
   });
 }());

@@ -312,10 +312,13 @@
 
   const titleInput = document.getElementById('wef-title');
   const statusInput = document.getElementById('wef-status');
+  const turnstileInput = document.getElementById('wef-turnstile-enabled');
   titleInput.value = state.title;
   statusInput.value = state.status;
+  turnstileInput.checked = state.config.turnstile_enabled === true;
   titleInput.addEventListener('input', () => { state.title = titleInput.value; });
   statusInput.addEventListener('change', () => { state.status = statusInput.value; });
+  turnstileInput.addEventListener('change', () => { state.config.turnstile_enabled = turnstileInput.checked; });
   document.getElementById('wef-save').addEventListener('click', async () => {
     const button = document.getElementById('wef-save');
     const status = document.getElementById('wef-save-status');

@@ -99,13 +99,14 @@ final class WP_EasyForms_Validator {
 			'title'  => $title,
 			'status' => $status,
 			'config' => array(
-				'fields'        => $fields,
-				'notifications' => $notifications,
-				'confirmation'  => array(
+				'fields'            => $fields,
+				'notifications'     => $notifications,
+				'confirmation'      => array(
 					'type'     => $confirmation_type,
 					'message'  => sanitize_textarea_field( isset( $confirmation['message'] ) ? $confirmation['message'] : '' ),
 					'redirect' => esc_url_raw( isset( $confirmation['redirect'] ) ? $confirmation['redirect'] : '' ),
 				),
+				'turnstile_enabled' => true === ( $config['turnstile_enabled'] ?? false ),
 			),
 		);
 	}

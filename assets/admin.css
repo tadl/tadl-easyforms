@@ -20,13 +20,17 @@
 .wef-settings input[type="text"],
 .wef-settings textarea,
 .wef-settings select,
-.wef-form-settings input,
+.wef-form-settings input[type="text"],
 .wef-form-settings select,
 .wef-notification input[type="text"],
 .wef-notification textarea,
 [data-panel="confirmation"] input,
 [data-panel="confirmation"] textarea,
 [data-panel="confirmation"] select { display: block; margin-top: 4px; width: 100%; }
+.wef-turnstile-setting { border-top: 1px solid #dcdcde; margin-top: 16px; }
+.wef-turnstile-setting summary { color: #135e96; cursor: pointer; }
+.wef-turnstile-setting ol { margin-left: 1.5em; overflow-wrap: anywhere; }
+.wef-turnstile-setting li + li { margin-top: 6px; }
 .wef-settings textarea,
 .wef-notification textarea,
 [data-panel="confirmation"] textarea { min-height: 100px; }

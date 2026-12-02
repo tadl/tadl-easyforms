@@ -11,6 +11,18 @@ Download the published ZIP from this catalog page. In WordPress, open **Plugins 
 3. To show a follow-up question only for certain answers, configure a conditional display rule on that field. Choose whether all or any of the rules must match.
 4. Set a confirmation message or a redirect to a page on the same site. Save the form as **Published**.
 
+## Add Turnstile spam protection
+
+Open **Turnstile setup** under **Form settings** in the builder. A site administrator saves the keys once, and form editors choose which forms to protect.
+
+1. In Cloudflare, go to [Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile) and choose **Add widget**. Give it a name, such as **EasyForms**.
+2. Under **Hostname Management**, enter the public hostname shown in the builder. Enter the hostname only (for example, `www.example.org`).
+3. Select **Managed**, leave **Skip future security rule challenges for verified visitors** (pre-clearance) off, and choose **Create**.
+4. Copy the **Site key** and **Secret key** to **EasyForms → Turnstile** in WordPress and save.
+5. In the builder, check **Protect this form with Turnstile** and select **Save Form**. Purge any page cache for pages that embed the form and submit a test entry while signed out.
+
+Turnstile loads when a visitor submits a protected form. Cloudflare receives verification data such as browser and network signals. The form answers stay in WordPress. Add this use of Turnstile to your site’s privacy notice. [Cloudflare Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/)
+
 ## Route notifications
 
 Add a notification route for each recipient or team. Choose fixed recipient addresses and use conditions to select the route, such as a department chosen on the form. Each route has its own sender, reply-to address, subject and message. Add `{all_fields}` for a summary or `{entry_url}` for a link staff can open after signing in. A validated email field can supply the reply-to address.

@@ -14,11 +14,14 @@ final class WP_EasyForms_Shortcode {
 	private $forms;
 	/** @var WP_EasyForms_Submission_Token */
 	private $tokens;
+	/** @var WP_EasyForms_Turnstile|null */
+	private $turnstile;
 
 	/** Constructor. */
-	public function __construct( $forms, $tokens ) {
-		$this->forms  = $forms;
-		$this->tokens = $tokens;
+	public function __construct( $forms, $tokens, $turnstile = null ) {
+		$this->forms     = $forms;
+		$this->tokens    = $tokens;
+		$this->turnstile = $turnstile;
 	}
 
 	/** @return void */
@@ -64,13 +67,27 @@ final class WP_EasyForms_Shortcode {
 			),
 		);
 
+		$turnstile_enabled = true === ( $form['config']['turnstile_enabled'] ?? false );
+		if ( $turnstile_enabled ) {
+			$config['turnstile'] = array(
+				'siteKey'  => $this->turnstile ? $this->turnstile->site_key() : '',
+				'action'   => WP_EasyForms_Turnstile::ACTION,
+				'messages' => array(
+					'checking'    => __( 'Running the security check…', 'wp-easyforms' ),
+					'challenge'   => __( 'Complete the security check above the Submit button.', 'wp-easyforms' ),
+					'retry'       => __( 'The security check did not complete. Select Submit to try again.', 'wp-easyforms' ),
+					'unavailable' => __( 'The security check is unavailable. Try again or contact the site administrator.', 'wp-easyforms' ),
+				),
+			);
+		}
+
 		ob_start();
 		?>
 		<div class="wp-easyforms" id="<?php echo esc_attr( $form_dom_id ); ?>" data-config="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
 			<?php if ( 'true' === $attributes['title'] ) : ?>
 				<h2 class="wp-easyforms__title"><?php echo esc_html( $form['title'] ); ?></h2>
 			<?php endif; ?>
-			<form class="wp-easyforms__form" novalidate>
+			<form class="wp-easyforms__form" method="post" novalidate>
 				<div class="wp-easyforms__status" role="status" aria-live="polite" tabindex="-1"></div>
 				<div class="wp-easyforms__honeypot" aria-hidden="true">
 					<label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
@@ -78,7 +95,11 @@ final class WP_EasyForms_Shortcode {
 				<?php foreach ( $form['config']['fields'] as $field ) : ?>
 					<?php $this->render_field( $field, $form_dom_id ); ?>
 				<?php endforeach; ?>
-				<button class="wp-easyforms__submit" type="submit"><?php echo esc_html__( 'Submit', 'wp-easyforms' ); ?></button>
+				<?php if ( $turnstile_enabled ) : ?>
+					<div class="wp-easyforms__turnstile" role="group" aria-label="<?php esc_attr_e( 'Security check', 'wp-easyforms' ); ?>" tabindex="-1"></div>
+					<noscript><p><?php esc_html_e( 'Enable JavaScript to complete the security check and submit this form.', 'wp-easyforms' ); ?></p></noscript>
+				<?php endif; ?>
+				<button class="wp-easyforms__submit" type="submit"<?php disabled( $turnstile_enabled ); ?>><?php echo esc_html__( 'Submit', 'wp-easyforms' ); ?></button>
 			</form>
 		</div>
 		<?php

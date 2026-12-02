@@ -143,12 +143,13 @@ final class WP_EasyForms_Form_Repository {
 			'config'   => wp_parse_args(
 				$config,
 				array(
-					'fields'        => array(),
-					'notifications' => array(),
-					'confirmation'  => array(
+					'fields'            => array(),
+					'notifications'     => array(),
+					'confirmation'      => array(
 						'type'    => 'message',
 						'message' => esc_html__( 'Thanks! Your submission has been received.', 'wp-easyforms' ),
 					),
+					'turnstile_enabled' => false,
 				)
 			),
 		);
