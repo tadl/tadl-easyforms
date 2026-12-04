@@ -41,6 +41,8 @@ Submit a test entry and check the confirmation, notification and stored entry. I
 
 Open **EasyForms → Entries** to view a submission, delete an entry or export entries as CSV. Only users with the `manage_easyforms` capability can manage forms and entries. Activating the plugin grants this capability to the Administrator role.
 
+For personal-data requests, review form entries in **EasyForms → Entries**. Verify which information belongs to the requester and redact other people's information before sharing a copy. Review the site's retention policy before deleting an entry. Handle these entries alongside WordPress's personal-data export and erasure tools.
+
 ## Updating WP EasyForms
 
 **Sites running 0.1.10 or earlier** need one manual ZIP replacement to start receiving TADL updates. Repeat these steps on each WordPress installation that has an older copy.

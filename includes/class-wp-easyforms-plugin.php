@@ -66,7 +66,7 @@ final class WP_EasyForms_Plugin {
 		$shortcode = new WP_EasyForms_Shortcode( $form_repository, $tokens, $turnstile );
 		$shortcode->register_hooks();
 
-		$privacy = new WP_EasyForms_Privacy( $form_repository, $entry_repository );
+		$privacy = new WP_EasyForms_Privacy();
 		$privacy->register_hooks();
 
 		if ( is_admin() ) {

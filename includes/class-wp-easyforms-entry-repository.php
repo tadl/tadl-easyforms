@@ -125,48 +125,6 @@ final class WP_EasyForms_Entry_Repository {
 	}
 
 	/**
-	 * Find entries containing an exact JSON string value for privacy requests.
-	 *
-	 * @param string $value Value to find.
-	 * @param int    $page Page number.
-	 * @param int    $per_page Page size.
-	 * @return array<string,mixed>
-	 */
-	public function find_by_value( $value, $page = 1, $per_page = 100 ) {
-		global $wpdb;
-
-		$page     = max( 1, absint( $page ) );
-		$per_page = min( 100, max( 1, absint( $per_page ) ) );
-		$offset   = ( $page - 1 ) * $per_page;
-		$table    = $this->table_name();
-		$needle   = '%' . $wpdb->esc_like( wp_json_encode( (string) $value ) ) . '%';
-		$total    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE values_json LIKE %s", $needle ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows     = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT id, form_id, values_json, created_at FROM {$table} WHERE values_json LIKE %s ORDER BY id ASC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$needle,
-				$per_page,
-				$offset
-			),
-			ARRAY_A
-		);
-
-		foreach ( $rows as &$row ) {
-			$decoded        = json_decode( $row['values_json'], true );
-			$row['id']      = (int) $row['id'];
-			$row['form_id'] = (int) $row['form_id'];
-			$row['values']  = is_array( $decoded ) ? $decoded : array();
-			unset( $row['values_json'] );
-		}
-
-		return array(
-			'items' => $rows,
-			'total' => $total,
-			'done'  => $offset + count( $rows ) >= $total,
-		);
-	}
-
-	/**
 	 * Get the prefixed table name.
 	 *
 	 * @return string

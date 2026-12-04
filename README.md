@@ -37,7 +37,7 @@ See the [usage guide](https://wordpress.tools.tadl.org/plugins/wp-easyforms) for
 - Recipient fields accept only configured email addresses. Submission values cannot control recipients, which prevents email-relay abuse. A submitted email can be used as `Reply-To` after validation.
 - Each route can set a fixed From email and name. A blank From email uses the WordPress administrator email, and a mail-delivery plugin may override it with its authenticated sender.
 - The rate-limit key uses a salted one-way hash of the request address; raw IP addresses and user agents are not stored with entries.
-- Entries participate in WordPress core's personal-data export and erasure tools when the requested email appears as an exact stored value.
+- Review EasyForms entries manually when handling personal-data requests. Form answers may mention other people. Verify what belongs to the requester before sharing or deleting an entry.
 - Form pages cached for more than seven days can serve an expired submission token. Purge the page cache after form changes and configure page-cache lifetime below seven days for pages containing forms.
 - Protected forms load Cloudflare Turnstile on submission. Sites with a restrictive content security policy should allow the Turnstile script and frame. [Cloudflare content security policy guide](https://developers.cloudflare.com/turnstile/reference/content-security-policy/)
 - CSV values beginning with spreadsheet formula characters are prefixed with an apostrophe.

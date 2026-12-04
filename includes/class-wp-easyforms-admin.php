@@ -446,7 +446,7 @@ final class WP_EasyForms_Admin {
 				array( 'Entry ID', 'Submitted at' ),
 				array_map(
 					function ( $key ) use ( $form ) {
-						return $this->field_label( $form, $key );
+						return $this->csv_cell( $this->field_label( $form, $key ) );
 					},
 					$keys
 				)
@@ -506,6 +506,6 @@ final class WP_EasyForms_Admin {
 	 */
 	private function csv_cell( $value ) {
 		$value = (string) $value;
-		return preg_match( '/^[=+\-@\t\r]/', $value ) ? "'" . $value : $value;
+		return preg_match( '/^[=+\-@\t\r\n＝＋－＠]/u', $value ) ? "'" . $value : $value;
 	}
 }
