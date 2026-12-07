@@ -10,7 +10,53 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'WP_EASYFORMS_TESTING' ) ) {
 }
 
 final class WP_EasyForms_Validator {
-	const FIELD_TYPES = array( 'text', 'email', 'textarea', 'select', 'radio', 'checkbox', 'number', 'tel', 'url', 'date', 'hidden' );
+	const FIELD_TYPES         = array( 'text', 'email', 'textarea', 'select', 'radio', 'checkbox', 'number', 'tel', 'url', 'date', 'hidden' );
+	const AUTOCOMPLETE_FIELDS = array( 'text', 'email', 'textarea', 'select', 'number', 'tel', 'url', 'date' );
+
+	/** @return array<string,string> Browser autocomplete purposes available to form editors. */
+	public static function autocomplete_purposes() {
+		return array(
+			'name'               => __( 'Full name', 'wp-easyforms' ),
+			'honorific-prefix'   => __( 'Name prefix', 'wp-easyforms' ),
+			'given-name'         => __( 'First name', 'wp-easyforms' ),
+			'additional-name'    => __( 'Middle name', 'wp-easyforms' ),
+			'family-name'        => __( 'Last name', 'wp-easyforms' ),
+			'honorific-suffix'   => __( 'Name suffix', 'wp-easyforms' ),
+			'nickname'           => __( 'Nickname', 'wp-easyforms' ),
+			'email'              => __( 'Email address', 'wp-easyforms' ),
+			'tel'                => __( 'Telephone number', 'wp-easyforms' ),
+			'tel-country-code'   => __( 'Telephone country code', 'wp-easyforms' ),
+			'tel-national'       => __( 'Telephone number without country code', 'wp-easyforms' ),
+			'tel-area-code'      => __( 'Telephone area code', 'wp-easyforms' ),
+			'tel-local'          => __( 'Local telephone number', 'wp-easyforms' ),
+			'tel-local-prefix'   => __( 'Local telephone prefix', 'wp-easyforms' ),
+			'tel-local-suffix'   => __( 'Local telephone suffix', 'wp-easyforms' ),
+			'tel-extension'      => __( 'Telephone extension', 'wp-easyforms' ),
+			'impp'               => __( 'Instant messaging address', 'wp-easyforms' ),
+			'organization'       => __( 'Organization', 'wp-easyforms' ),
+			'organization-title' => __( 'Job title', 'wp-easyforms' ),
+			'street-address'     => __( 'Full street address', 'wp-easyforms' ),
+			'address-line1'      => __( 'Street address line 1', 'wp-easyforms' ),
+			'address-line2'      => __( 'Street address line 2', 'wp-easyforms' ),
+			'address-line3'      => __( 'Street address line 3', 'wp-easyforms' ),
+			'address-level1'     => __( 'State or province', 'wp-easyforms' ),
+			'address-level2'     => __( 'City or town', 'wp-easyforms' ),
+			'address-level3'     => __( 'Locality', 'wp-easyforms' ),
+			'address-level4'     => __( 'Sublocality', 'wp-easyforms' ),
+			'country'            => __( 'Country code', 'wp-easyforms' ),
+			'country-name'       => __( 'Country name', 'wp-easyforms' ),
+			'postal-code'        => __( 'Postal code', 'wp-easyforms' ),
+			'bday'               => __( 'Date of birth', 'wp-easyforms' ),
+			'bday-day'           => __( 'Birth day', 'wp-easyforms' ),
+			'bday-month'         => __( 'Birth month', 'wp-easyforms' ),
+			'bday-year'          => __( 'Birth year', 'wp-easyforms' ),
+			'language'           => __( 'Preferred language', 'wp-easyforms' ),
+			'sex'                => __( 'Gender identity', 'wp-easyforms' ),
+			'username'           => __( 'Username', 'wp-easyforms' ),
+			'url'                => __( 'Website address', 'wp-easyforms' ),
+			'photo'              => __( 'Photograph URL', 'wp-easyforms' ),
+		);
+	}
 
 	/** @var WP_EasyForms_Condition_Evaluator */
 	private $conditions;
@@ -41,6 +87,7 @@ final class WP_EasyForms_Validator {
 
 		$fields     = array();
 		$seen_keys  = array();
+		$purposes   = self::autocomplete_purposes();
 		$raw_fields = isset( $config['fields'] ) && is_array( $config['fields'] ) ? $config['fields'] : array();
 		if ( count( $raw_fields ) > 200 ) {
 			return new WP_Error( 'too_many_fields', esc_html__( 'A form cannot contain more than 200 fields.', 'wp-easyforms' ) );
@@ -56,17 +103,20 @@ final class WP_EasyForms_Validator {
 			}
 			$seen_keys[ $key ] = true;
 
-			$type     = isset( $field['type'] ) && in_array( $field['type'], self::FIELD_TYPES, true ) ? $field['type'] : 'text';
-			$fields[] = array(
-				'key'         => $key,
-				'type'        => $type,
-				'label'       => sanitize_text_field( isset( $field['label'] ) ? $field['label'] : $key ),
-				'description' => sanitize_text_field( isset( $field['description'] ) ? $field['description'] : '' ),
-				'placeholder' => sanitize_text_field( isset( $field['placeholder'] ) ? $field['placeholder'] : '' ),
-				'default'     => $this->sanitize_scalar_or_array( isset( $field['default'] ) ? $field['default'] : '' ),
-				'required'    => ! empty( $field['required'] ),
-				'options'     => $this->sanitize_options( isset( $field['options'] ) ? $field['options'] : array() ),
-				'conditional' => $this->sanitize_condition_group( isset( $field['conditional'] ) ? $field['conditional'] : array() ),
+			$type         = isset( $field['type'] ) && in_array( $field['type'], self::FIELD_TYPES, true ) ? $field['type'] : 'text';
+			$label        = sanitize_text_field( $field['label'] ?? '' );
+			$autocomplete = sanitize_key( $field['autocomplete'] ?? '' );
+			$fields[]     = array(
+				'key'          => $key,
+				'type'         => $type,
+				'label'        => '' !== $label ? $label : $key,
+				'description'  => sanitize_text_field( isset( $field['description'] ) ? $field['description'] : '' ),
+				'placeholder'  => sanitize_text_field( isset( $field['placeholder'] ) ? $field['placeholder'] : '' ),
+				'default'      => $this->sanitize_scalar_or_array( isset( $field['default'] ) ? $field['default'] : '' ),
+				'required'     => ! empty( $field['required'] ),
+				'options'      => $this->sanitize_options( isset( $field['options'] ) ? $field['options'] : array() ),
+				'conditional'  => $this->sanitize_condition_group( isset( $field['conditional'] ) ? $field['conditional'] : array() ),
+				'autocomplete' => isset( $purposes[ $autocomplete ] ) && in_array( $type, self::AUTOCOMPLETE_FIELDS, true ) ? $autocomplete : '',
 			);
 		}
 
@@ -165,7 +215,7 @@ final class WP_EasyForms_Validator {
 				}
 			}
 
-			if ( in_array( $field['type'], array( 'select', 'radio', 'checkbox' ), true ) ) {
+			if ( ! $empty && in_array( $field['type'], array( 'select', 'radio', 'checkbox' ), true ) ) {
 				$allowed = wp_list_pluck( $field['options'], 'value' );
 				$chosen  = is_array( $value ) ? $value : array( $value );
 				if ( array_diff( $chosen, $allowed ) ) {
@@ -254,7 +304,7 @@ final class WP_EasyForms_Validator {
 			$label = sanitize_text_field( isset( $option['label'] ) ? $option['label'] : $value );
 			if ( '' !== $value ) {
 				$clean[] = array(
-					'label' => $label,
+					'label' => '' !== $label ? $label : $value,
 					'value' => $value,
 				);
 			}

@@ -56,6 +56,13 @@ final class WP_EasyForms_Shortcode {
 		$config      = array(
 			'endpoint' => rest_url( WP_EasyForms_REST_Controller::NAMESPACE . '/submit/' . $form['id'] ),
 			'token'    => $this->tokens->create( $form['id'] ),
+			'messages' => array(
+				'invalid'    => __( 'Review the following fields.', 'wp-easyforms' ),
+				'checkbox'   => __( 'Choose at least one option.', 'wp-easyforms' ),
+				'submitting' => __( 'Submitting…', 'wp-easyforms' ),
+				'failed'     => __( 'The form could not be submitted. Try again.', 'wp-easyforms' ),
+				'success'    => __( 'Thanks! Your submission has been received.', 'wp-easyforms' ),
+			),
 			'fields'   => array_map(
 				static function ( $field ) {
 					return array(
@@ -74,7 +81,7 @@ final class WP_EasyForms_Shortcode {
 				'action'   => WP_EasyForms_Turnstile::ACTION,
 				'messages' => array(
 					'checking'    => __( 'Running the security check…', 'wp-easyforms' ),
-					'challenge'   => __( 'Complete the security check above the Submit button.', 'wp-easyforms' ),
+					'challenge'   => __( 'Complete the security check to submit the form.', 'wp-easyforms' ),
 					'retry'       => __( 'The security check did not complete. Select Submit to try again.', 'wp-easyforms' ),
 					'unavailable' => __( 'The security check is unavailable. Try again or contact the site administrator.', 'wp-easyforms' ),
 				),
@@ -85,21 +92,33 @@ final class WP_EasyForms_Shortcode {
 		?>
 		<div class="wp-easyforms" id="<?php echo esc_attr( $form_dom_id ); ?>" data-config="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
 			<?php if ( 'true' === $attributes['title'] ) : ?>
-				<h2 class="wp-easyforms__title"><?php echo esc_html( $form['title'] ); ?></h2>
+				<h2 class="wp-easyforms__title" id="<?php echo esc_attr( $form_dom_id . '-title' ); ?>"><?php echo esc_html( $form['title'] ); ?></h2>
 			<?php endif; ?>
-			<form class="wp-easyforms__form" method="post" novalidate>
-				<div class="wp-easyforms__status" role="status" aria-live="polite" tabindex="-1"></div>
-				<div class="wp-easyforms__honeypot" aria-hidden="true">
+			<form class="wp-easyforms__form" method="post" novalidate
+				<?php if ( 'true' === $attributes['title'] ) : ?>
+					aria-labelledby="<?php echo esc_attr( $form_dom_id . '-title' ); ?>"
+				<?php else : ?>
+					aria-label="<?php echo esc_attr( $form['title'] ); ?>"
+				<?php endif; ?>>
+				<div class="wp-easyforms__status" role="group" aria-labelledby="<?php echo esc_attr( $form_dom_id . '-feedback' ); ?>" tabindex="-1" hidden>
+					<p id="<?php echo esc_attr( $form_dom_id . '-feedback' ); ?>"></p>
+					<ul hidden></ul>
+				</div>
+				<noscript><p><?php esc_html_e( 'Enable JavaScript to submit this form.', 'wp-easyforms' ); ?></p></noscript>
+				<div class="wp-easyforms__honeypot" aria-hidden="true" inert>
 					<label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
 				</div>
 				<?php foreach ( $form['config']['fields'] as $field ) : ?>
 					<?php $this->render_field( $field, $form_dom_id ); ?>
 				<?php endforeach; ?>
+				<div class="wp-easyforms__progress" role="status"></div>
 				<?php if ( $turnstile_enabled ) : ?>
-					<div class="wp-easyforms__turnstile" role="group" aria-label="<?php esc_attr_e( 'Security check', 'wp-easyforms' ); ?>" tabindex="-1"></div>
-					<noscript><p><?php esc_html_e( 'Enable JavaScript to complete the security check and submit this form.', 'wp-easyforms' ); ?></p></noscript>
+					<div class="wp-easyforms__turnstile" role="group" aria-label="<?php esc_attr_e( 'Security check', 'wp-easyforms' ); ?>" tabindex="-1" hidden>
+						<div data-turnstile-widget></div>
+						<button class="wp-easyforms__submit" type="button" data-turnstile-cancel hidden><?php esc_html_e( 'Cancel security check', 'wp-easyforms' ); ?></button>
+					</div>
 				<?php endif; ?>
-				<button class="wp-easyforms__submit" type="submit"<?php disabled( $turnstile_enabled ); ?>><?php echo esc_html__( 'Submit', 'wp-easyforms' ); ?></button>
+				<button class="wp-easyforms__submit" type="submit" disabled><?php echo esc_html__( 'Submit', 'wp-easyforms' ); ?></button>
 			</form>
 		</div>
 		<?php
@@ -111,26 +130,33 @@ final class WP_EasyForms_Shortcode {
 		$input_id   = $form_dom_id . '-' . $field['key'];
 		$input_name = 'wef_' . $field['key'];
 		$required   = ! empty( $field['required'] );
+		$label      = '' !== $field['label'] ? $field['label'] : $field['key'];
+		$group      = in_array( $field['type'], array( 'checkbox', 'radio' ), true );
+		$checkbox   = 'checkbox' === $field['type'];
+		if ( 'hidden' === $field['type'] ) {
+			printf( '<input type="hidden" name="%s" value="%s" data-field-key="%s">', esc_attr( $input_name ), esc_attr( is_array( $field['default'] ) ? '' : $field['default'] ), esc_attr( $field['key'] ) );
+			return;
+		}
 		?>
-		<div class="wp-easyforms__field" data-field-key="<?php echo esc_attr( $field['key'] ); ?>">
-			<?php if ( ! in_array( $field['type'], array( 'hidden', 'checkbox', 'radio' ), true ) ) : ?>
-				<label for="<?php echo esc_attr( $input_id ); ?>"><?php echo esc_html( $field['label'] ); ?>
-				<?php
-				if ( $required ) :
-					?>
-					<span aria-hidden="true">*</span><?php endif; ?></label>
-			<?php elseif ( in_array( $field['type'], array( 'checkbox', 'radio' ), true ) ) : ?>
-				<fieldset><legend><?php echo esc_html( $field['label'] ); ?>
-				<?php
-				if ( $required ) :
-					?>
-					<span aria-hidden="true">*</span><?php endif; ?></legend>
+		<div class="wp-easyforms__field" data-field-key="<?php echo esc_attr( $field['key'] ); ?>" data-field-label="<?php echo esc_attr( $label ); ?>"<?php echo $checkbox && $required ? ' data-choice-required' : ''; ?>>
+			<?php if ( $group ) : ?>
+				<fieldset><legend><?php echo esc_html( $label ); ?>
+				<?php if ( $required && $checkbox ) : ?>
+					<span><?php esc_html_e( '(choose at least one)', 'wp-easyforms' ); ?></span>
+				<?php elseif ( $required ) : ?>
+					<span aria-hidden="true"><?php esc_html_e( '(required)', 'wp-easyforms' ); ?></span>
+				<?php endif; ?></legend>
+			<?php else : ?>
+				<label for="<?php echo esc_attr( $input_id ); ?>"><?php echo esc_html( $label ); ?>
+				<?php if ( $required ) : ?>
+					<span aria-hidden="true"><?php esc_html_e( '(required)', 'wp-easyforms' ); ?></span>
+				<?php endif; ?></label>
 			<?php endif; ?>
 
 			<?php $this->render_control( $field, $input_id, $input_name, $required ); ?>
 
 			<?php
-			if ( in_array( $field['type'], array( 'checkbox', 'radio' ), true ) ) :
+			if ( $group ) :
 				?>
 				</fieldset><?php endif; ?>
 			<?php
@@ -147,12 +173,14 @@ final class WP_EasyForms_Shortcode {
 		$description_id = $field['description'] ? $input_id . '-description' : '';
 		$error_id       = $input_id . '-error';
 		$described_by   = trim( $description_id . ' ' . $error_id );
+		$autocomplete   = ! empty( $field['autocomplete'] ) ? sprintf( ' autocomplete="%s"', esc_attr( $field['autocomplete'] ) ) : '';
 		$common         = sprintf(
-			'id="%s" name="%s"%s aria-describedby="%s"',
+			'id="%s" name="%s"%s aria-describedby="%s"%s',
 			esc_attr( $input_id ),
 			esc_attr( $input_name ),
 			$required ? ' required' : '',
-			esc_attr( $described_by )
+			esc_attr( $described_by ),
+			$autocomplete
 		);
 
 		switch ( $field['type'] ) {
@@ -162,7 +190,7 @@ final class WP_EasyForms_Shortcode {
 			case 'select':
 				printf( '<select %s><option value="">%s</option>', $common, esc_html__( 'Select an option', 'wp-easyforms' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				foreach ( $field['options'] as $option ) {
-					printf( '<option value="%s"%s>%s</option>', esc_attr( $option['value'] ), selected( $field['default'], $option['value'], false ), esc_html( $option['label'] ) );
+					printf( '<option value="%s"%s>%s</option>', esc_attr( $option['value'] ), selected( $field['default'], $option['value'], false ), esc_html( '' !== $option['label'] ? $option['label'] : $option['value'] ) );
 				}
 				echo '</select>';
 				break;
@@ -179,9 +207,9 @@ final class WP_EasyForms_Shortcode {
 						esc_attr( $field['type'] ),
 						esc_attr( $option['value'] ),
 						checked( in_array( $option['value'], $defaults, true ), true, false ),
-						$required && 0 === $index && 'radio' === $field['type'] ? ' required' : '',
+						$required && 'radio' === $field['type'] ? ' required' : '',
 						esc_attr( $described_by ),
-						esc_html( $option['label'] )
+						esc_html( '' !== $option['label'] ? $option['label'] : $option['value'] )
 					);
 				}
 				break;

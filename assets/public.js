@@ -16,7 +16,7 @@
   };
 
   const valuesFor = (form) => {
-    const values = {};
+    const values = Object.create(null);
     form.querySelectorAll('[name^="wef_"]:not(:disabled)').forEach((input) => {
       const key = input.name.replace(/^wef_/, '').replace(/\[\]$/, '');
       if (input.type === 'checkbox') {
@@ -35,12 +35,16 @@
     return condition.relation === 'any' ? results.some(Boolean) : results.every(Boolean);
   };
 
-  const updateConditions = (root, config, values) => {
+  const updateConditions = (fields, config, values) => {
     config.fields.forEach((field) => {
-      const wrapper = root.querySelector(`[data-field-key="${CSS.escape(field.key)}"]`);
+      const wrapper = fields.get(field.key);
       if (!wrapper || !field.conditional || !field.conditional.enabled) return;
       const matched = conditionMatches(field.conditional, values);
       const visible = field.conditional.action === 'hide' ? !matched : matched;
+      if (wrapper.type === 'hidden') {
+        wrapper.disabled = !visible;
+        return;
+      }
       wrapper.hidden = !visible;
       wrapper.querySelectorAll('input, select, textarea').forEach((input) => { input.disabled = !visible; });
     });
@@ -101,17 +105,23 @@
 
     status.textContent = messages.checking;
     const api = await loadTurnstile().catch(() => { throw new Error(messages.unavailable); });
+    const widget = container.querySelector('[data-turnstile-widget]');
+    const cancel = container.querySelector('[data-turnstile-cancel]');
     let widgetId;
     let timeout;
+    let stop;
 
     try {
       return await new Promise((resolve, reject) => {
         const retry = () => reject(new Error(messages.retry));
         const unavailable = () => reject(new Error(messages.unavailable));
+        stop = retry;
+        cancel.addEventListener('click', stop);
         timeout = window.setTimeout(unavailable, 20000);
 
         try {
-          widgetId = api.render(container, {
+          container.hidden = false;
+          widgetId = api.render(widget, {
             sitekey: siteKey,
             action,
             appearance: 'interaction-only',
@@ -124,8 +134,8 @@
             callback: (token) => { if (token) resolve(token); else retry(); },
             'before-interactive-callback': () => {
               window.clearTimeout(timeout);
-              timeout = window.setTimeout(retry, 180000);
               status.textContent = messages.challenge;
+              cancel.hidden = false;
               container.focus();
             },
             'error-callback': () => { unavailable(); return true; },
@@ -140,6 +150,9 @@
       });
     } finally {
       window.clearTimeout(timeout);
+      cancel.removeEventListener('click', stop);
+      cancel.hidden = true;
+      container.hidden = true;
       // A fresh widget on each attempt keeps expired or redeemed tokens out of retries.
       if (widgetId) api.remove(widgetId);
     }
@@ -148,35 +161,105 @@
   document.querySelectorAll('.wp-easyforms[data-config]').forEach((root) => {
     const config = JSON.parse(root.dataset.config);
     const form = root.querySelector('form');
+    const fields = new Map(Array.from(form.querySelectorAll('[data-field-key]'), (field) => [field.dataset.fieldKey, field]));
     const status = root.querySelector('.wp-easyforms__status');
+    const statusMessage = status.querySelector('p');
+    const statusList = status.querySelector('ul');
+    const progress = root.querySelector('.wp-easyforms__progress');
     const button = form.querySelector('[type="submit"]');
-    const refresh = () => updateConditions(root, config, valuesFor(form));
+    const refresh = () => {
+      updateConditions(fields, config, valuesFor(form));
+      if (statusList.hidden) return;
+      Array.from(statusList.children).forEach((item) => {
+        const field = fields.get(item.dataset.errorField);
+        if (!field.hidden) return;
+        item.remove();
+        field.querySelector('.wp-easyforms__error').textContent = '';
+        field.querySelectorAll('[aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
+      });
+      if (!statusList.childElementCount) {
+        statusList.hidden = true;
+        status.hidden = true;
+      }
+    };
+    const presentFeedback = (message, kind, errors = {}) => {
+      status.classList.toggle('is-success', kind === 'success');
+      status.classList.toggle('is-error', kind === 'error');
+      statusList.replaceChildren();
+      Object.entries(errors).forEach(([key, error]) => {
+        const field = fields.get(key);
+        if (!field || field.hidden) return;
+        const errorText = field.querySelector('.wp-easyforms__error');
+        if (!errorText) return;
+        const controls = Array.from(field.querySelectorAll('input, select, textarea'));
+        const target = controls.find((control) => control.checked || !control.validity.valid) || controls[0];
+        errorText.textContent = error;
+        controls.forEach((control) => control.setAttribute('aria-invalid', 'true'));
+
+        const item = document.createElement('li');
+        item.dataset.errorField = key;
+        if (target) {
+          const link = document.createElement('a');
+          link.href = `#${target.id}`;
+          link.textContent = field.dataset.fieldLabel;
+          link.addEventListener('click', (event) => {
+            event.preventDefault();
+            if (!target.disabled && !field.hidden) target.focus();
+          });
+          item.append(link, ': ');
+        }
+        item.append(error);
+        statusList.append(item);
+      });
+      statusList.hidden = !statusList.childElementCount;
+      statusMessage.textContent = statusList.hidden && Object.keys(errors).length ? config.messages.failed : message;
+      status.hidden = false;
+      status.focus();
+    };
+    const validate = () => {
+      const errors = Object.create(null);
+      fields.forEach((field, key) => {
+        if (field.hidden || field.type === 'hidden') return;
+        const invalid = Array.from(field.querySelectorAll('input, select, textarea'))
+          .find((input) => !input.validity.valid);
+        if (invalid) errors[key] = invalid.validationMessage;
+        else if (field.hasAttribute('data-choice-required') && !field.querySelector('input:checked')) {
+          errors[key] = config.messages.checkbox;
+        }
+      });
+      if (!Object.keys(errors).length) return true;
+      presentFeedback(config.messages.invalid, 'error', errors);
+      return false;
+    };
+
     form.addEventListener('input', refresh);
     form.addEventListener('change', refresh);
     refresh();
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (button.disabled) return;
+      if (button.hasAttribute('aria-disabled')) return;
       root.querySelectorAll('.wp-easyforms__error').forEach((node) => { node.textContent = ''; });
       root.querySelectorAll('[aria-invalid]').forEach((node) => node.removeAttribute('aria-invalid'));
-      status.classList.remove('is-success', 'is-error');
-      status.setAttribute('role', 'status');
-      status.textContent = '';
+      statusList.hidden = true;
+      status.hidden = true;
 
-      if (!form.reportValidity()) return;
-      button.disabled = true;
+      if (!validate()) return;
+      button.setAttribute('aria-disabled', 'true');
       try {
         let turnstileToken;
         if (config.turnstile) {
           const container = root.querySelector('.wp-easyforms__turnstile');
-          turnstileToken = await verifyTurnstile(container, config.turnstile, status);
-          status.textContent = '';
-          if (!form.reportValidity()) return;
+          try {
+            turnstileToken = await verifyTurnstile(container, config.turnstile, progress);
+          } catch (error) {
+            presentFeedback(error.message, 'error');
+            return;
+          }
+          if (!validate()) return;
         }
 
-        form.setAttribute('aria-busy', 'true');
-        status.textContent = 'Submitting…';
+        progress.textContent = config.messages.submitting;
         const response = await fetch(config.endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -189,15 +272,8 @@
         });
         const body = await response.json();
         if (!response.ok) {
-          const errors = body.data && body.data.fields ? body.data.fields : {};
-          Object.entries(errors).forEach(([key, message]) => {
-            const field = root.querySelector(`[data-field-key="${CSS.escape(key)}"]`);
-            if (!field) return;
-            field.querySelector('.wp-easyforms__error').textContent = message;
-            const input = field.querySelector('input, select, textarea');
-            if (input) input.setAttribute('aria-invalid', 'true');
-          });
-          throw new Error(body.message || 'The form could not be submitted.');
+          presentFeedback(body.message || config.messages.failed, 'error', body.data?.fields);
+          return;
         }
         if (body.confirmation.type === 'redirect' && body.confirmation.redirect) {
           window.location.assign(body.confirmation.redirect);
@@ -205,21 +281,15 @@
         }
         form.reset();
         refresh();
-        status.classList.add('is-success');
-        status.textContent = body.confirmation.message || 'Thanks! Your submission has been received.';
-        status.focus();
+        presentFeedback(body.confirmation.message || config.messages.success, 'success');
       } catch (error) {
-        status.classList.remove('is-success');
-        status.classList.add('is-error');
-        status.setAttribute('role', 'alert');
-        status.textContent = error.message;
-        status.focus();
+        presentFeedback(config.messages.failed, 'error');
       } finally {
-        button.disabled = false;
-        form.removeAttribute('aria-busy');
+        button.removeAttribute('aria-disabled');
+        progress.textContent = '';
       }
     });
 
-    if (config.turnstile) button.disabled = false;
+    button.disabled = false;
   });
 }());

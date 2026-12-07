@@ -3,7 +3,7 @@ Tags: forms, form builder, conditional logic, entries, email
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.1
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,6 +34,12 @@ Use `[easyform id="123"]` to embed a published form.
 **For subsequent releases**, keep WP EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the WP EasyForms row. You can also select WP EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
 
 == Changelog ==
+
+= 0.2.2 =
+* Add linked validation feedback, screen-reader-friendly submission progress, and required-choice instructions.
+* Preserve keyboard focus in the builder and label field actions and conditional rules.
+* Let editors declare personal information purpose and improve layouts for narrow screens.
+* Let staff review an entry before permanently deleting it.
 
 = 0.2.1 =
 * Apply EasyForms permissions to form records in WordPress core and extend CSV text protection.

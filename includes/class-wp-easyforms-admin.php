@@ -198,19 +198,21 @@ final class WP_EasyForms_Admin {
 
 		wp_enqueue_style( 'wp-easyforms-admin', WP_EASYFORMS_URL . 'assets/admin.css', array(), WP_EASYFORMS_VERSION );
 		if ( false !== strpos( $hook_suffix, 'wp-easyforms-builder' ) ) {
-			wp_enqueue_script( 'wp-easyforms-admin', WP_EASYFORMS_URL . 'assets/admin.js', array( 'wp-api-fetch' ), WP_EASYFORMS_VERSION, true );
+			wp_enqueue_script( 'wp-easyforms-admin', WP_EASYFORMS_URL . 'assets/admin.js', array( 'wp-api-fetch', 'wp-i18n' ), WP_EASYFORMS_VERSION, true );
 			$form_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
 			$form    = $form_id ? $this->forms->find( $form_id ) : null;
 			wp_localize_script(
 				'wp-easyforms-admin',
 				'wpEasyFormsAdmin',
 				array(
-					'form'       => $form,
-					'nonce'      => wp_create_nonce( 'wp_rest' ),
-					'listUrl'    => admin_url( 'admin.php?page=wp-easyforms' ),
-					'adminUrl'   => admin_url( 'admin.php?page=wp-easyforms-builder' ),
-					'adminEmail' => sanitize_email( get_option( 'admin_email' ) ),
-					'siteName'   => sanitize_text_field( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ),
+					'form'                 => $form,
+					'nonce'                => wp_create_nonce( 'wp_rest' ),
+					'listUrl'              => admin_url( 'admin.php?page=wp-easyforms' ),
+					'adminUrl'             => admin_url( 'admin.php?page=wp-easyforms-builder' ),
+					'adminEmail'           => sanitize_email( get_option( 'admin_email' ) ),
+					'siteName'             => sanitize_text_field( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ),
+					'autocompletePurposes' => WP_EasyForms_Validator::autocomplete_purposes(),
+					'autocompleteFields'   => WP_EasyForms_Validator::AUTOCOMPLETE_FIELDS,
 				)
 			);
 		}
@@ -230,15 +232,15 @@ final class WP_EasyForms_Admin {
 			<?php if ( empty( $forms ) ) : ?>
 				<div class="wef-empty"><h2><?php echo esc_html__( 'Create your first form', 'wp-easyforms' ); ?></h2><p><?php echo esc_html__( 'Build it visually, publish it, then place its shortcode on any page.', 'wp-easyforms' ); ?></p></div>
 			<?php else : ?>
-				<table class="wp-list-table widefat fixed striped">
-					<thead><tr><th><?php echo esc_html__( 'Title', 'wp-easyforms' ); ?></th><th><?php echo esc_html__( 'Shortcode', 'wp-easyforms' ); ?></th><th><?php echo esc_html__( 'Status', 'wp-easyforms' ); ?></th><th><?php echo esc_html__( 'Actions', 'wp-easyforms' ); ?></th></tr></thead>
+				<table class="wp-list-table widefat fixed striped wef-form-list">
+					<thead><tr><th scope="col"><?php echo esc_html__( 'Title', 'wp-easyforms' ); ?></th><th scope="col"><?php echo esc_html__( 'Shortcode', 'wp-easyforms' ); ?></th><th scope="col"><?php echo esc_html__( 'Status', 'wp-easyforms' ); ?></th><th scope="col"><?php echo esc_html__( 'Actions', 'wp-easyforms' ); ?></th></tr></thead>
 					<tbody>
 					<?php foreach ( $forms as $form ) : ?>
 						<tr>
-							<td><strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-builder&id=' . $form['id'] ) ); ?>"><?php echo esc_html( $form['title'] ); ?></a></strong></td>
+							<th scope="row"><strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-builder&id=' . $form['id'] ) ); ?>"><?php echo esc_html( $form['title'] ); ?></a></strong></th>
 							<td><code>[easyform id="<?php echo esc_attr( $form['id'] ); ?>"]</code></td>
 							<td><?php echo esc_html( ucfirst( $form['status'] ) ); ?></td>
-							<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $form['id'] ) ); ?>"><?php echo esc_html__( 'Entries', 'wp-easyforms' ); ?></a></td>
+							<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $form['id'] ) ); ?>"><?php echo esc_html__( 'Entries', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %s: form title. */ echo esc_html( sprintf( __( ' for %s', 'wp-easyforms' ), $form['title'] ) ); ?></span></a></td>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>
@@ -262,22 +264,23 @@ final class WP_EasyForms_Admin {
 				</div>
 				<div><span id="wef-save-status" role="status" aria-live="polite"></span> <button type="button" class="button button-primary" id="wef-save"><?php echo esc_html__( 'Save Form', 'wp-easyforms' ); ?></button></div>
 			</div>
+			<div class="screen-reader-text" id="wef-builder-status" role="status"></div>
 			<div class="wef-builder">
 				<aside class="wef-palette" data-field-tool aria-label="<?php echo esc_attr__( 'Available fields', 'wp-easyforms' ); ?>">
 					<h2><?php echo esc_html__( 'Fields', 'wp-easyforms' ); ?></h2>
 					<p><?php echo esc_html__( 'Drag a field into the form or click to add it.', 'wp-easyforms' ); ?></p>
 					<div id="wef-field-palette"></div>
 				</aside>
-				<main class="wef-canvas-column">
-					<div class="wef-tabs" role="tablist">
+				<div class="wef-canvas-column">
+					<div class="wef-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Form builder', 'wp-easyforms' ); ?>">
 						<button class="is-active" id="wef-tab-fields" type="button" role="tab" aria-controls="wef-panel-fields" aria-selected="true" data-tab="fields"><?php echo esc_html__( 'Fields', 'wp-easyforms' ); ?></button>
 						<button id="wef-tab-notifications" type="button" role="tab" aria-controls="wef-panel-notifications" aria-selected="false" tabindex="-1" data-tab="notifications"><?php echo esc_html__( 'Notifications', 'wp-easyforms' ); ?></button>
 						<button id="wef-tab-confirmation" type="button" role="tab" aria-controls="wef-panel-confirmation" aria-selected="false" tabindex="-1" data-tab="confirmation"><?php echo esc_html__( 'Confirmation', 'wp-easyforms' ); ?></button>
 					</div>
-					<section class="wef-tab-panel" id="wef-panel-fields" role="tabpanel" aria-labelledby="wef-tab-fields" data-panel="fields"><div id="wef-canvas" class="wef-canvas"></div></section>
-					<section class="wef-tab-panel" id="wef-panel-notifications" role="tabpanel" aria-labelledby="wef-tab-notifications" data-panel="notifications" hidden><div id="wef-notifications"></div><button class="button" type="button" id="wef-add-notification"><?php echo esc_html__( 'Add notification route', 'wp-easyforms' ); ?></button></section>
-					<section class="wef-tab-panel" id="wef-panel-confirmation" role="tabpanel" aria-labelledby="wef-tab-confirmation" data-panel="confirmation" hidden><div id="wef-confirmation"></div></section>
-				</main>
+					<section class="wef-tab-panel" id="wef-panel-fields" role="tabpanel" aria-labelledby="wef-tab-fields" data-panel="fields" tabindex="0"><div id="wef-canvas" class="wef-canvas"></div></section>
+					<section class="wef-tab-panel" id="wef-panel-notifications" role="tabpanel" aria-labelledby="wef-tab-notifications" data-panel="notifications" tabindex="0" hidden><div id="wef-notifications"></div><button class="button" type="button" id="wef-add-notification"><?php echo esc_html__( 'Add notification route', 'wp-easyforms' ); ?></button></section>
+					<section class="wef-tab-panel" id="wef-panel-confirmation" role="tabpanel" aria-labelledby="wef-tab-confirmation" data-panel="confirmation" tabindex="0" hidden><div id="wef-confirmation"></div></section>
+				</div>
 				<div class="wef-sidebar">
 					<aside class="wef-form-settings" aria-label="<?php echo esc_attr__( 'Form settings', 'wp-easyforms' ); ?>">
 						<h2><?php echo esc_html__( 'Form settings', 'wp-easyforms' ); ?></h2>
@@ -321,6 +324,9 @@ final class WP_EasyForms_Admin {
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__( 'EasyForms Entries', 'wp-easyforms' ); ?></h1>
+			<?php if ( isset( $_GET['entry_deleted'] ) ) : ?>
+				<div class="notice notice-success"><p><?php esc_html_e( 'Entry deleted.', 'wp-easyforms' ); ?></p></div>
+			<?php endif; ?>
 			<form method="get"><input type="hidden" name="page" value="wp-easyforms-entries"><label for="wef-form-filter"><?php echo esc_html__( 'Form', 'wp-easyforms' ); ?></label> <select id="wef-form-filter" name="form_id"><option value=""><?php echo esc_html__( 'Choose a form', 'wp-easyforms' ); ?></option>
 			<?php
 			foreach ( $forms as $item ) :
@@ -342,7 +348,8 @@ final class WP_EasyForms_Admin {
 					foreach ( $result['items'] as $entry ) :
 						$entry_url = admin_url( 'admin.php?page=wp-easyforms-entries&entry_id=' . $entry['id'] . '&list_page=' . $page );
 						?>
-					<article class="wef-entry"><header><strong><a href="<?php echo esc_url( $entry_url ); ?>" aria-label="<?php /* translators: %d: entry ID. */ echo esc_attr( sprintf( __( 'View entry #%d', 'wp-easyforms' ), $entry['id'] ) ); ?>">#<?php echo esc_html( $entry['id'] ); ?></a></strong> <time><?php echo esc_html( get_date_from_gmt( $entry['created_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></time><a class="wef-delete" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wp_easyforms_delete_entry&entry_id=' . $entry['id'] . '&form_id=' . $form_id ), 'wp_easyforms_delete_entry_' . $entry['id'] ) ); ?>"><?php echo esc_html__( 'Delete', 'wp-easyforms' ); ?></a></header><dl>
+					<article class="wef-entry"><header><strong><a href="<?php echo esc_url( $entry_url ); ?>" aria-label="<?php /* translators: %d: entry ID. */ echo esc_attr( sprintf( __( 'View entry #%d', 'wp-easyforms' ), $entry['id'] ) ); ?>">#<?php echo esc_html( $entry['id'] ); ?></a></strong> <time><?php echo esc_html( get_date_from_gmt( $entry['created_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></time>
+						<a class="wef-delete" href="<?php echo esc_url( add_query_arg( 'confirm_delete', '1', $entry_url ) ); ?>"><?php esc_html_e( 'Delete', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %d: entry ID. */ echo esc_html( sprintf( __( ' entry #%d', 'wp-easyforms' ), $entry['id'] ) ); ?></span></a></header><dl>
 						<?php
 						foreach ( $entry['values'] as $key => $value ) :
 							?>
@@ -398,16 +405,30 @@ final class WP_EasyForms_Admin {
 		if ( $list_page > 1 ) {
 			$back_url = add_query_arg( 'paged', $list_page, $back_url );
 		}
-		$form_title = $form ? $form['title'] : sprintf( /* translators: %d: form ID. */ __( 'Form #%d', 'wp-easyforms' ), $entry['form_id'] );
+		$form_title     = $form ? $form['title'] : sprintf( /* translators: %d: form ID. */ __( 'Form #%d', 'wp-easyforms' ), $entry['form_id'] );
+		$confirm_delete = isset( $_GET['confirm_delete'] );
+		$entry_url      = admin_url( 'admin.php?page=wp-easyforms-entries&entry_id=' . $entry['id'] . '&list_page=' . $list_page );
 		?>
 		<div class="wrap">
-			<h1><?php /* translators: %d: entry ID. */ echo esc_html( sprintf( __( 'EasyForms Entry #%d', 'wp-easyforms' ), $entry['id'] ) ); ?></h1>
+			<h1>
+			<?php
+			if ( $confirm_delete ) {
+				/* translators: %d: entry ID. */
+				echo esc_html( sprintf( __( 'Delete EasyForms entry #%d?', 'wp-easyforms' ), $entry['id'] ) );
+			} else {
+				/* translators: %d: entry ID. */
+				echo esc_html( sprintf( __( 'EasyForms Entry #%d', 'wp-easyforms' ), $entry['id'] ) );
+			}
+			?>
+			</h1>
 			<p><a href="<?php echo esc_url( $back_url ); ?>">&larr; <?php echo esc_html__( 'Back to entries', 'wp-easyforms' ); ?></a></p>
 			<article class="wef-entry wef-single-entry">
 				<header>
 					<strong><?php echo esc_html( $form_title ); ?></strong>
 					<time><?php echo esc_html( get_date_from_gmt( $entry['created_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></time>
-					<a class="wef-delete" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wp_easyforms_delete_entry&entry_id=' . $entry['id'] . '&form_id=' . $entry['form_id'] ), 'wp_easyforms_delete_entry_' . $entry['id'] ) ); ?>"><?php echo esc_html__( 'Delete', 'wp-easyforms' ); ?></a>
+					<?php if ( ! $confirm_delete ) : ?>
+						<a class="wef-delete" href="<?php echo esc_url( add_query_arg( 'confirm_delete', '1', $entry_url ) ); ?>"><?php esc_html_e( 'Delete entry', 'wp-easyforms' ); ?></a>
+					<?php endif; ?>
 				</header>
 				<dl>
 				<?php foreach ( $entry['values'] as $key => $value ) : ?>
@@ -416,6 +437,16 @@ final class WP_EasyForms_Admin {
 				<?php endforeach; ?>
 				</dl>
 			</article>
+			<?php if ( $confirm_delete ) : ?>
+				<p><?php esc_html_e( 'Review this entry before permanently deleting it.', 'wp-easyforms' ); ?></p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="wp_easyforms_delete_entry">
+					<input type="hidden" name="entry_id" value="<?php echo esc_attr( $entry['id'] ); ?>">
+					<?php wp_nonce_field( 'wp_easyforms_delete_entry_' . $entry['id'] ); ?>
+					<a class="button" href="<?php echo esc_url( $entry_url ); ?>"><?php esc_html_e( 'Cancel', 'wp-easyforms' ); ?></a>
+					<button type="submit" class="button"><?php esc_html_e( 'Permanently delete entry', 'wp-easyforms' ); ?></button>
+				</form>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -474,14 +505,19 @@ final class WP_EasyForms_Admin {
 
 	/** @return void */
 	public function delete_entry() {
-		$entry_id = isset( $_GET['entry_id'] ) ? absint( $_GET['entry_id'] ) : 0;
-		$form_id  = isset( $_GET['form_id'] ) ? absint( $_GET['form_id'] ) : 0;
-		check_admin_referer( 'wp_easyforms_delete_entry_' . $entry_id );
 		if ( ! current_user_can( 'manage_easyforms' ) ) {
 			wp_die( esc_html__( 'You do not have permission to delete entries.', 'wp-easyforms' ) );
 		}
-		$this->entries->delete( $entry_id );
-		wp_safe_redirect( admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $form_id ) );
+		$entry_id = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
+		check_admin_referer( 'wp_easyforms_delete_entry_' . $entry_id );
+		$entry = $this->entries->find( $entry_id );
+		if ( ! $entry ) {
+			wp_die( esc_html__( 'Entry not found.', 'wp-easyforms' ) );
+		}
+		if ( ! $this->entries->delete( $entry_id ) ) {
+			wp_die( esc_html__( 'Could not delete the entry. Try again.', 'wp-easyforms' ) );
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $entry['form_id'] . '&entry_deleted=1' ) );
 		exit;
 	}
 

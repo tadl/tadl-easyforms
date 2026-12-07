@@ -7,7 +7,7 @@ Download the published ZIP from this catalog page. In WordPress, open **Plugins 
 ## Build a form
 
 1. Open **EasyForms → Add New** in the WordPress dashboard and enter a title.
-2. Add fields, set their labels and choices, and mark required questions. Use the move buttons or drag fields into order.
+2. Add fields, set their labels and choices, and mark required questions. Use the move buttons or drag fields into order. Put instructions in the description so they stay available while visitors answer. Under **Personal information purpose**, choose the matching value for fields asking for a visitor’s own name, email, postal address, or other listed information.
 3. To show a follow-up question only for certain answers, configure a conditional display rule on that field. Choose whether all or any of the rules must match.
 4. Set a confirmation message or a redirect to a page on the same site. Save the form as **Published**.
 
@@ -22,6 +22,8 @@ Open **Turnstile setup** under **Form settings** in the builder. A site administ
 5. In the builder, check **Protect this form with Turnstile** and select **Save Form**. Purge any page cache for pages that embed the form and submit a test entry while signed out.
 
 Turnstile loads when a visitor submits a protected form. Cloudflare receives verification data such as browser and network signals. The form answers stay in WordPress. Add this use of Turnstile to your site’s privacy notice. [Cloudflare Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/)
+
+Place an accessible way to send the same request, such as an email link or phone number, alongside a protected form. Check the published page with the site’s theme and a screen reader, including the security check and the alternate way to submit.
 
 ## Route notifications
 

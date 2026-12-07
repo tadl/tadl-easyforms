@@ -27,6 +27,7 @@ function sanitize_email( $value ) { return filter_var( trim( (string) $value ), 
 function is_email( $value ) { return false !== filter_var( $value, FILTER_VALIDATE_EMAIL ); }
 function esc_url_raw( $value ) { return filter_var( $value, FILTER_SANITIZE_URL ); }
 function wp_http_validate_url( $value ) { return false !== filter_var( $value, FILTER_VALIDATE_URL ); }
+function __( $value ) { return $value; }
 function esc_html__( $value ) { return $value; }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function wp_list_pluck( $list, $key ) { return array_map( static function ( $item ) use ( $key ) { return $item[ $key ]; }, $list ); }
@@ -96,6 +97,9 @@ $result = $validator->submission( $fields, array( 'department' => 'other' ) );
 expect( is_wp_error( $result ) && isset( $result->data['fields']['details'] ), 'A visible required field should be enforced.' );
 $result = $validator->submission( $fields, array( 'department' => 'forged' ) );
 expect( is_wp_error( $result ) && isset( $result->data['fields']['department'] ), 'Choice values must be allow-listed.' );
+$optional_choice = array( array_replace( $fields[0], array( 'required' => false ) ) );
+$result = $validator->submission( $optional_choice, array( 'department' => '' ) );
+expect( ! is_wp_error( $result ) && '' === $result['department'], 'Leaving an optional choice blank should be accepted.' );
 $long_field = array( array( 'key' => 'comment', 'type' => 'text', 'label' => 'Comment', 'required' => false, 'options' => array(), 'conditional' => array( 'enabled' => false ) ) );
 $result = $validator->submission( $long_field, array( 'comment' => str_repeat( 'a', 2001 ) ) );
 expect( is_wp_error( $result ), 'Overlong public values should be rejected.' );
@@ -115,6 +119,21 @@ $definition = $validator->form_definition(
 	)
 );
 expect( is_wp_error( $definition ) && 'invalid_field_key' === $definition->code, 'Duplicate normalized field keys should be rejected.' );
+$definition = $validator->form_definition(
+	array(
+		'title'  => 'Example',
+		'config' => array(
+			'fields' => array(
+				array( 'key' => 'guest_email', 'label' => 'Guest email', 'type' => 'email', 'autocomplete' => 'email' ),
+				array( 'key' => 'topics', 'type' => 'checkbox', 'autocomplete' => 'name' ),
+				array( 'key' => 'details', 'label' => ' ', 'autocomplete' => 'invalid' ),
+			),
+		),
+	)
+);
+$accessible_fields = $definition['config']['fields'];
+expect( array( 'email', '', '' ) === array_column( $accessible_fields, 'autocomplete' ), 'Only known autocomplete purposes should be applied to supported controls.' );
+expect( 'details' === $accessible_fields[2]['label'], 'An empty field label should fall back to the field key.' );
 $definition = $validator->form_definition( array( 'title' => 'Example' ) );
 expect( false === $definition['config']['turnstile_enabled'], 'Turnstile should default off for form definitions without the setting.' );
 $definition = $validator->form_definition( array( 'title' => 'Example', 'config' => array( 'turnstile_enabled' => true ) ) );
