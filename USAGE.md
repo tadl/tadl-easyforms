@@ -2,6 +2,8 @@
 
 ## Install WP EasyForms
 
+Install and activate [WP Site Versions](https://wordpress.tools.tadl.org/plugins/wp-site-versions) before installing or updating WP EasyForms. WP EasyForms requires WordPress 6.5 or later.
+
 Download the published ZIP from this catalog page. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**, choose the ZIP and select **Install Now**, then **Activate Plugin**.
 
 ## Build a form

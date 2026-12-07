@@ -2,10 +2,11 @@
 /**
  * Plugin Name:       WP EasyForms
  * Description:       Secure drag-and-drop forms with stored entries, conditional fields, and routed notifications.
- * Version:           0.2.2
+ * Version:           0.2.3
  * Update URI:        https://wordpress.tools.tadl.org/plugins/wp-easyforms
- * Requires at least: 6.4
+ * Requires at least: 6.5
  * Requires PHP:      8.1
+ * Requires Plugins:  wp-site-versions
  * Author:            Traverse Area District Library
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WP_EASYFORMS_VERSION', '0.2.2' );
+define( 'WP_EASYFORMS_VERSION', '0.2.3' );
 define( 'WP_EASYFORMS_FILE', __FILE__ );
 define( 'WP_EASYFORMS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WP_EASYFORMS_URL', plugin_dir_url( __FILE__ ) );

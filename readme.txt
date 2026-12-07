@@ -1,9 +1,9 @@
 === WP EasyForms ===
 Tags: forms, form builder, conditional logic, entries, email
-Requires at least: 6.4
+Requires at least: 6.5
 Tested up to: 7.1.5
 Requires PHP: 8.1
-Stable tag: 0.2.2
+Stable tag: 0.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,6 +16,8 @@ WP EasyForms provides a drag-and-drop form builder, server-side entry storage, c
 Use `[easyform id="123"]` to embed a published form.
 
 == Installation ==
+
+Install and activate [WP Site Versions](https://wordpress.tools.tadl.org/plugins/wp-site-versions) before installing or updating WP EasyForms.
 
 1. Upload the plugin directory to `/wp-content/plugins/`.
 2. Activate WP EasyForms.
@@ -34,6 +36,9 @@ Use `[easyform id="123"]` to embed a published form.
 **For subsequent releases**, keep WP EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the WP EasyForms row. You can also select WP EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
 
 == Changelog ==
+
+= 0.2.3 =
+* Require WP Site Versions and WordPress 6.5 or later for native plugin dependency controls.
 
 = 0.2.2 =
 * Add linked validation feedback, screen-reader-friendly submission progress, and required-choice instructions.
