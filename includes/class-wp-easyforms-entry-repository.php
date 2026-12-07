@@ -42,27 +42,125 @@ final class WP_EasyForms_Entry_Repository {
 	/**
 	 * List entries for a form.
 	 *
-	 * @param int $form_id Form ID.
-	 * @param int $page Page number.
-	 * @param int $per_page Page size.
-	 * @return array<string,mixed>
+	 * @param int                  $form_id Form ID.
+	 * @param int                  $page Page number.
+	 * @param int                  $per_page Page size.
+	 * @param array<string,string> $filters Answer search and UTC date bounds.
+	 * @return array<string,mixed>|WP_Error
 	 */
-	public function list_for_form( $form_id, $page = 1, $per_page = 50 ) {
-		global $wpdb;
+	public function list_for_form( $form_id, $page = 1, $per_page = 50, $filters = array() ) {
+		list( $where, $parameters ) = $this->where_for_form( $form_id, $filters );
 
 		$page     = max( 1, absint( $page ) );
 		$per_page = min( 100, max( 1, absint( $per_page ) ) );
-		$offset   = ( $page - 1 ) * $per_page;
-		$table    = $this->table_name();
-		$total    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE form_id = %d", $form_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows     = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT id, form_id, status, values_json, user_id, created_at FROM {$table} WHERE form_id = %d ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$form_id,
-				$per_page,
-				$offset
-			),
-			ARRAY_A
+		$items    = array();
+		try {
+			$total = (int) $this->entry_query( "SELECT COUNT(*) FROM %i WHERE {$where}", $parameters, true );
+			// Avoid an overflow and an extra database query for an out-of-range page.
+			if ( $page <= (int) ceil( $total / $per_page ) ) {
+				$items = $this->select_entries( $where, $parameters, $per_page, ( $page - 1 ) * $per_page );
+			}
+		} catch ( RuntimeException $error ) {
+			return new WP_Error( 'entry_read_failed', $error->getMessage(), array( 'status' => 500 ) );
+		}
+
+		return array(
+			'items' => $items,
+			'total' => $total,
+			'page'  => $page,
+		);
+	}
+
+	/**
+	 * Stream matching entries, excluding entries created since export began.
+	 *
+	 * @param int                  $form_id Form ID.
+	 * @param array<string,string> $filters Answer search and UTC date bounds.
+	 * @return Generator<int,array<string,mixed>>
+	 */
+	public function export_rows( $form_id, $filters ) {
+		list( $where, $parameters ) = $this->where_for_form( $form_id, $filters );
+
+		$max_id       = (int) $this->entry_query( 'SELECT MAX(id) FROM %i WHERE form_id = %d', array( $form_id ), true );
+		$where       .= ' AND id <= %d';
+		$parameters[] = $max_id;
+		$batch_size   = 100;
+		$cursor       = null;
+
+		do {
+			if ( null === $cursor ) {
+				$rows = $this->select_entries( $where, $parameters, $batch_size );
+			} else {
+				$rows = $this->select_entries(
+					$where . ' AND (created_at < %s OR (created_at = %s AND id < %d))',
+					array_merge( $parameters, array( $cursor['created_at'], $cursor['created_at'], $cursor['id'] ) ),
+					$batch_size
+				);
+			}
+			foreach ( $rows as $row ) {
+				yield $row;
+				$cursor = $row;
+			}
+		} while ( count( $rows ) === $batch_size );
+	}
+
+	/**
+	 * Build shared filter clauses from already normalized values.
+	 *
+	 * @param int                  $form_id Form ID.
+	 * @param array<string,string> $filters Answer search and UTC date bounds.
+	 * @return array{string,list<int|string>}
+	 */
+	private function where_for_form( $form_id, $filters ) {
+		$where      = 'form_id = %d';
+		$parameters = array( $form_id );
+		if ( '' !== ( $filters['search'] ?? '' ) ) {
+			$where       .= ' AND values_json REGEXP %s';
+			$parameters[] = $this->answer_pattern( $filters['search'] );
+		}
+		if ( isset( $filters['from_utc'] ) ) {
+			$where       .= ' AND created_at >= %s';
+			$parameters[] = $filters['from_utc'];
+		}
+		if ( isset( $filters['before_utc'] ) ) {
+			$where       .= ' AND created_at < %s';
+			$parameters[] = $filters['before_utc'];
+		}
+		return array( $where, $parameters );
+	}
+
+	/**
+	 * Match a literal within a complete JSON string value, including checkbox choices.
+	 *
+	 * Entry storage uses compact JSON. A quoted key is followed by a colon, so it
+	 * cannot match the value delimiters. Keep escaped characters in the string intact.
+	 *
+	 * @param string $search Literal search text.
+	 * @return string
+	 */
+	private function answer_pattern( $search ) {
+		$encoded = wp_json_encode( $search, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		$literal = addcslashes( substr( $encoded, 1, -1 ), '\.^$|()[]{}*+?' );
+		$plain   = '[^"\\\\]*';
+		$escape  = '(\\\\.' . $plain . ')';
+		// Group escapes to keep long, multiline answers within SQLite's PCRE stack limit.
+		$characters = $plain . '(' . $escape . '{16})*' . $escape . '{0,15}';
+		return '(\[|:|,)"' . $characters . $literal . $characters . '"(\]|\}|,)';
+	}
+
+	/**
+	 * Fetch a bounded, ordered set of entries.
+	 *
+	 * @param string           $where Fixed clauses with parameter placeholders.
+	 * @param list<int|string> $parameters Prepared filter values.
+	 * @param int              $limit Row limit.
+	 * @param int              $offset Row offset.
+	 * @return list<array<string,mixed>>
+	 */
+	private function select_entries( $where, $parameters, $limit, $offset = 0 ) {
+		$rows = $this->entry_query(
+			"SELECT id, form_id, status, values_json, user_id, created_at FROM %i WHERE {$where} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d",
+			array_merge( $parameters, array( $limit, $offset ) )
 		);
 
 		foreach ( $rows as &$row ) {
@@ -73,11 +171,32 @@ final class WP_EasyForms_Entry_Repository {
 			unset( $row['values_json'] );
 		}
 
-		return array(
-			'items' => $rows,
-			'total' => $total,
-			'page'  => $page,
-		);
+		return $rows;
+	}
+
+	/**
+	 * Run a prepared read without logging queries that can contain personal data.
+	 *
+	 * @param string           $sql Query assembled from fixed clauses with placeholders.
+	 * @param list<int|string> $parameters Query parameters following the table name.
+	 * @param bool             $scalar Whether to select a single value.
+	 * @return mixed
+	 * @throws RuntimeException If the database cannot perform the read.
+	 */
+	private function entry_query( $sql, $parameters, $scalar = false ) {
+		global $wpdb;
+
+		$suppressed = $wpdb->suppress_errors();
+		try {
+			$query  = $wpdb->prepare( $sql, array_merge( array( $this->table_name() ), $parameters ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed clauses with prepared values.
+			$result = $scalar ? $wpdb->get_var( $query ) : $wpdb->get_results( $query, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
+			if ( '' !== $wpdb->last_error ) {
+				throw new RuntimeException( __( 'EasyForms could not read the requested entries.', 'wp-easyforms' ) );
+			}
+			return $result;
+		} finally {
+			$wpdb->suppress_errors( $suppressed );
+		}
 	}
 
 	/**

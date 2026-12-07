@@ -57,6 +57,16 @@
 .wp-easyforms__honeypot { left: -10000px; position: absolute; top: auto; }
 .wp-easyforms__progress:not(:empty),
 .wp-easyforms__turnstile { margin-bottom: .75rem; }
+.wp-easyforms__step-heading {
+  border-block-end: 1px solid var(--wef-border);
+  color: #000;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  margin-block: 0 1.25rem;
+  padding-block-end: .625rem;
+}
+.wp-easyforms__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .wp-easyforms__submit {
   background: var(--wef-button);
   border: 2px solid var(--wef-button);
@@ -71,6 +81,7 @@
   padding: .75rem 1.25rem;
 }
 .wp-easyforms__submit:hover { background: var(--wef-button-hover); border-color: var(--wef-button-hover); color: #fff; }
+.wp-easyforms__back { background: #fff; color: var(--wef-button); }
 .wp-easyforms__submit:focus { box-shadow: 0 0 0 2px #fff; outline-offset: 4px; }
 .wp-easyforms__submit[aria-disabled="true"] { cursor: wait; }
 .wp-easyforms__submit[disabled] { cursor: default; opacity: .65; }

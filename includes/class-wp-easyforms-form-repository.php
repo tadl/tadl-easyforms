@@ -133,7 +133,13 @@ final class WP_EasyForms_Form_Repository {
 			return $result;
 		}
 
-		update_post_meta( $result, self::CONFIG_META, $data['config'] );
+		$saved = update_post_meta( $result, self::CONFIG_META, wp_slash( $data['config'] ) );
+		if ( false === $saved && get_post_meta( $result, self::CONFIG_META, true ) !== $data['config'] ) {
+			if ( ! $form_id ) {
+				wp_delete_post( $result, true );
+			}
+			return new WP_Error( 'form_config_not_saved', __( 'The form settings could not be saved. Try again.', 'wp-easyforms' ) );
+		}
 
 		return (int) $result;
 	}

@@ -167,8 +167,42 @@
     const statusList = status.querySelector('ul');
     const progress = root.querySelector('.wp-easyforms__progress');
     const button = form.querySelector('[type="submit"]');
+    const submitLabel = button.textContent;
+    const back = form.querySelector('[data-step-back]');
+    const steps = Array.from(form.querySelectorAll('[data-wef-step]'));
+    let activeStep;
+    let availableSteps = [];
+    const neighboringStep = (offset) => availableSteps[availableSteps.indexOf(activeStep) + offset];
+    const showStep = (step, focus = false) => {
+      if (step !== activeStep) {
+        activeStep = step;
+        steps.forEach((item) => { item.hidden = item !== step; });
+      }
+      const backHidden = !neighboringStep(-1);
+      const buttonLabel = neighboringStep(1) ? config.messages.next : submitLabel;
+      if (back.hidden !== backHidden) back.hidden = backHidden;
+      if (button.textContent !== buttonLabel) button.textContent = buttonLabel;
+      const heading = step.querySelector('[data-step-heading]');
+      const counter = heading.querySelector('[data-step-count]');
+      const stepLabel = config.messages.step
+        .replace('%1$d', String(availableSteps.indexOf(step) + 1))
+        .replace('%2$d', String(availableSteps.length));
+      if (counter.textContent !== stepLabel) counter.textContent = stepLabel;
+      if (heading.hidden) heading.hidden = false;
+      if (focus) heading.focus();
+    };
     const refresh = () => {
       updateConditions(fields, config, valuesFor(form));
+      if (steps.length) {
+        availableSteps = steps.filter((step) => step.querySelector('.wp-easyforms__field:not([hidden])'));
+        if (!availableSteps.length) availableSteps = [steps[0]];
+        if (availableSteps.includes(activeStep)) {
+          showStep(activeStep);
+        } else {
+          const next = availableSteps.find((step) => steps.indexOf(step) > steps.indexOf(activeStep));
+          showStep(next || availableSteps[availableSteps.length - 1], Boolean(activeStep));
+        }
+      }
       if (statusList.hidden) return;
       Array.from(statusList.children).forEach((item) => {
         const field = fields.get(item.dataset.errorField);
@@ -199,12 +233,16 @@
         const item = document.createElement('li');
         item.dataset.errorField = key;
         if (target) {
+          const step = field.closest('[data-wef-step]');
+          if (!statusList.childElementCount && step !== activeStep && availableSteps.includes(step)) showStep(step);
           const link = document.createElement('a');
           link.href = `#${target.id}`;
           link.textContent = field.dataset.fieldLabel;
           link.addEventListener('click', (event) => {
             event.preventDefault();
-            if (!target.disabled && !field.hidden) target.focus();
+            if (target.disabled || field.hidden) return;
+            if (step !== activeStep && availableSteps.includes(step)) showStep(step);
+            target.focus();
           });
           item.append(link, ': ');
         }
@@ -216,10 +254,10 @@
       status.hidden = false;
       status.focus();
     };
-    const validate = () => {
+    const validate = (scope = form) => {
       const errors = Object.create(null);
       fields.forEach((field, key) => {
-        if (field.hidden || field.type === 'hidden') return;
+        if (field.hidden || field.type === 'hidden' || !scope.contains(field)) return;
         const invalid = Array.from(field.querySelectorAll('input, select, textarea'))
           .find((input) => !input.validity.valid);
         if (invalid) errors[key] = invalid.validationMessage;
@@ -232,6 +270,20 @@
       return false;
     };
 
+    const clearFeedback = () => {
+      root.querySelectorAll('.wp-easyforms__error').forEach((node) => { node.textContent = ''; });
+      root.querySelectorAll('[aria-invalid]').forEach((node) => node.removeAttribute('aria-invalid'));
+      statusList.hidden = true;
+      status.hidden = true;
+    };
+
+    back?.addEventListener('click', () => {
+      if (button.hasAttribute('aria-disabled')) return;
+      const previous = neighboringStep(-1);
+      if (!previous) return;
+      clearFeedback();
+      showStep(previous, true);
+    });
     form.addEventListener('input', refresh);
     form.addEventListener('change', refresh);
     refresh();
@@ -239,13 +291,16 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (button.hasAttribute('aria-disabled')) return;
-      root.querySelectorAll('.wp-easyforms__error').forEach((node) => { node.textContent = ''; });
-      root.querySelectorAll('[aria-invalid]').forEach((node) => node.removeAttribute('aria-invalid'));
-      statusList.hidden = true;
-      status.hidden = true;
+      clearFeedback();
+      const next = neighboringStep(1);
+      if (next) {
+        if (validate(activeStep)) showStep(next, true);
+        return;
+      }
 
       if (!validate()) return;
       button.setAttribute('aria-disabled', 'true');
+      back?.setAttribute('aria-disabled', 'true');
       try {
         let turnstileToken;
         if (config.turnstile) {
@@ -256,7 +311,7 @@
             presentFeedback(error.message, 'error');
             return;
           }
-          if (!validate()) return;
+          if (neighboringStep(1) || !validate()) return;
         }
 
         progress.textContent = config.messages.submitting;
@@ -281,11 +336,13 @@
         }
         form.reset();
         refresh();
+        if (availableSteps.length) showStep(availableSteps[0]);
         presentFeedback(body.confirmation.message || config.messages.success, 'success');
       } catch (error) {
         presentFeedback(config.messages.failed, 'error');
       } finally {
         button.removeAttribute('aria-disabled');
+        back?.removeAttribute('aria-disabled');
         progress.textContent = '';
       }
     });

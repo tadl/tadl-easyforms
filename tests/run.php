@@ -67,6 +67,7 @@ function do_action( ...$arguments ) { $GLOBALS['wef_test_actions'][] = $argument
 
 require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-condition-evaluator.php';
 require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-validator.php';
+require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-templates.php';
 require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-submission-token.php';
 require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-notification-service.php';
 require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-turnstile.php';
@@ -87,6 +88,16 @@ expect( ! $conditions->matches( array( 'relation' => 'all', 'rules' => array( ar
 expect( $conditions->matches( array( 'relation' => 'any', 'rules' => array( array( 'field' => 'topics', 'operator' => 'equals', 'value' => 'events' ), array( 'field' => 'name', 'operator' => 'equals', 'value' => 'Nobody' ) ) ), array( 'topics' => array( 'news', 'events' ), 'name' => 'Alice' ) ), 'Any condition should support checkbox values.' );
 
 $validator = new WP_EasyForms_Validator( $conditions );
+foreach ( array_keys( WP_EasyForms_Templates::all() ) as $template_key ) {
+	$draft = WP_EasyForms_Templates::draft( $template_key );
+	$validated_draft = $validator->form_definition( $draft );
+	expect( 0 === $draft['id'] && ! is_wp_error( $validated_draft ) && 'draft' === $validated_draft['status'], 'Every starter should provide an unsaved, valid draft.' );
+}
+$contact = WP_EasyForms_Templates::draft( 'contact' );
+expect( '{field:email}' === $contact['config']['notifications'][0]['reply_to'] && in_array( 'email', array_column( $contact['config']['fields'], 'key' ), true ), 'The contact template should supply the email field used by its Reply-To.' );
+$feedback = WP_EasyForms_Templates::draft( 'feedback' );
+expect( '' === $feedback['config']['notifications'][0]['reply_to'] && ! in_array( 'email', array_column( $feedback['config']['fields'], 'type' ), true ), 'The feedback template should work without collecting an email address.' );
+
 $fields = array(
 	array( 'key' => 'department', 'type' => 'select', 'label' => 'Department', 'required' => true, 'options' => array( array( 'label' => 'IT', 'value' => 'it' ), array( 'label' => 'Other', 'value' => 'other' ) ), 'conditional' => array( 'enabled' => false ) ),
 	array( 'key' => 'details', 'type' => 'text', 'label' => 'Details', 'required' => true, 'options' => array(), 'conditional' => array( 'enabled' => true, 'action' => 'show', 'relation' => 'all', 'rules' => array( array( 'field' => 'department', 'operator' => 'equals', 'value' => 'other' ) ) ) ),
@@ -134,6 +145,26 @@ $definition = $validator->form_definition(
 $accessible_fields = $definition['config']['fields'];
 expect( array( 'email', '', '' ) === array_column( $accessible_fields, 'autocomplete' ), 'Only known autocomplete purposes should be applied to supported controls.' );
 expect( 'details' === $accessible_fields[2]['label'], 'An empty field label should fall back to the field key.' );
+$definition = $validator->form_definition(
+	array(
+		'title'  => 'Example steps',
+		'config' => array(
+			'fields' => array(
+				array( 'key' => 'guest_name', 'label' => 'Guest name', 'required' => true ),
+				array( 'key' => 'page_break', 'type' => 'page_break', 'label' => '<b>Event</b>', 'required' => true ),
+				array( 'key' => 'session', 'label' => 'Session', 'required' => true ),
+			),
+		),
+	)
+);
+$step_fields = $definition['config']['fields'];
+expect( array( 'key' => 'page_break', 'type' => 'page_break', 'label' => 'Event' ) === $step_fields[1], 'A page break carries only its key, type, and optional title.' );
+$result = $validator->submission( $step_fields, array( 'guest_name' => 'Example Visitor', 'page_break' => 'ignored', 'session' => 'Morning' ) );
+expect( array( 'guest_name' => 'Example Visitor', 'session' => 'Morning' ) === $result, 'All pages contribute answers and page breaks never contribute entry values.' );
+$result = $validator->submission( $step_fields, array( 'session' => 'Morning' ) );
+expect( is_wp_error( $result ) && array( 'guest_name' ) === array_keys( $result->data['fields'] ), 'Server validation still requires answers from earlier pages.' );
+$result = $validator->submission( $step_fields, array( 'guest_name' => 'Example Visitor' ) );
+expect( is_wp_error( $result ) && array( 'session' ) === array_keys( $result->data['fields'] ), 'A partial submission cannot bypass required fields on later pages.' );
 $definition = $validator->form_definition( array( 'title' => 'Example' ) );
 expect( false === $definition['config']['turnstile_enabled'], 'Turnstile should default off for form definitions without the setting.' );
 $definition = $validator->form_definition( array( 'title' => 'Example', 'config' => array( 'turnstile_enabled' => true ) ) );

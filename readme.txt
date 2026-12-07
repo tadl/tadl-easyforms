@@ -3,7 +3,7 @@ Tags: forms, form builder, conditional logic, entries, email
 Requires at least: 6.5
 Tested up to: 7.1.5
 Requires PHP: 8.1
-Stable tag: 0.2.3
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,7 +11,7 @@ Secure, self-hosted forms with a visual builder, conditional fields, stored entr
 
 == Description ==
 
-WP EasyForms provides a drag-and-drop form builder, server-side entry storage, conditional fields, multiple conditional notification routes, CSV export, and responsive accessible output.
+WP EasyForms provides built-in templates, a drag-and-drop builder, multi-step forms, conditional fields and email routing, private entry storage, entry search, and CSV export. Every built-in feature is available on activation.
 
 Use `[easyform id="123"]` to embed a published form.
 
@@ -36,6 +36,11 @@ Install and activate [WP Site Versions](https://wordpress.tools.tadl.org/plugins
 **For subsequent releases**, keep WP EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the WP EasyForms row. You can also select WP EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
 
 == Changelog ==
+
+= 0.3.0 =
+* Start with a built-in template or duplicate an existing form as a draft.
+* Break longer forms into steps with titles, progress, and validation as visitors advance.
+* Search entries by answer, filter by submission date, and export matching entries to CSV.
 
 = 0.2.3 =
 * Require WP Site Versions and WordPress 6.5 or later for native plugin dependency controls.

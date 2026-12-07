@@ -8,7 +8,7 @@
   const fieldTypes = {
     text: 'Single line text', email: 'Email', textarea: 'Paragraph text', select: 'Dropdown',
     radio: 'Multiple choice', checkbox: 'Checkboxes', number: 'Number', tel: 'Phone',
-    url: 'Website', date: 'Date', hidden: 'Hidden value'
+    url: 'Website', date: 'Date', hidden: 'Hidden value', page_break: __('Page break', 'wp-easyforms')
   };
   const optionTypes = ['select', 'radio', 'checkbox'];
   const operators = {
@@ -16,16 +16,7 @@
     greater_than: 'is greater than', less_than: 'is less than', is_empty: 'is empty', not_empty: 'is not empty'
   };
   const emptyCondition = () => ({ enabled: false, action: 'show', relation: 'all', rules: [] });
-  const state = settings.form || {
-    id: 0,
-    title: 'Untitled Form',
-    status: 'draft',
-    config: {
-      fields: [],
-      notifications: [{ name: 'Site administrator', enabled: true, to: settings.adminEmail || '', from_email: settings.adminEmail || '', from_name: settings.siteName || '', reply_to: '', subject: 'New submission: {form_title}', message: '{all_fields}', conditional: emptyCondition() }],
-      confirmation: { type: 'message', message: 'Thanks! Your submission has been received.', redirect: '' }
-    }
-  };
+  const state = settings.form;
   let selectedIndex = null;
 
   const escapeHtml = (value) => String(value == null ? '' : value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
@@ -45,6 +36,7 @@
   };
   const newField = (type) => {
     const label = fieldTypes[type];
+    if (type === 'page_break') return { key: keyFromLabel('page_break'), type, label: '', conditional: emptyCondition() };
     return {
       key: keyFromLabel(label), type, label, description: '', placeholder: '', default: '', required: false,
       options: optionTypes.includes(type) ? [{ label: 'First choice', value: 'first' }, { label: 'Second choice', value: 'second' }] : [],
@@ -62,7 +54,7 @@
   normalize();
 
   const builderStatus = document.getElementById('wef-builder-status');
-  const fieldLabel = (field) => field.label || field.key || fieldTypes[field.type];
+  const fieldLabel = (field) => field.label || (field.type === 'page_break' ? fieldTypes.page_break : field.key || fieldTypes[field.type]);
   const addField = (type, index = state.config.fields.length) => {
     const field = newField(type);
     state.config.fields.splice(index, 0, field);
@@ -106,7 +98,9 @@
     }
     state.config.fields.forEach((field, index) => {
       const card = document.createElement('div');
-      card.className = `wef-field-card${selectedIndex === index ? ' is-selected' : ''}`;
+      card.className = 'wef-field-card';
+      card.classList.toggle('is-selected', selectedIndex === index);
+      card.classList.toggle('wef-page-break', field.type === 'page_break');
       card.draggable = true;
       card.dataset.index = index;
       // translators: %s is the form field label in each button name.
@@ -117,7 +111,7 @@
         <button type="button" class="wef-field-select" aria-controls="wef-field-settings"${selectedIndex === index ? ' aria-current="true"' : ''}>
           <span class="dashicons dashicons-move" aria-hidden="true"></span>
           <strong>${escapeHtml(fieldLabel(field))}</strong>
-          <small>${escapeHtml(fieldTypes[field.type])} · ${escapeHtml(field.key)}</small>
+          <small>${escapeHtml(field.type === 'page_break' ? __('Starts a new step', 'wp-easyforms') : `${fieldTypes[field.type]} · ${field.key}`)}</small>
         </button>
         <div class="wef-card-actions">
           <button type="button" data-action="up" aria-label="${escapeHtml(moveUp)}"${index === 0 ? ' disabled' : ''}>↑</button>
@@ -226,7 +220,8 @@
     }).join('');
     return `<div class="wef-options"><div class="wef-options-header"><strong>Choices</strong><button type="button" class="button" data-add-option aria-label="Add choice">+</button></div>${rows || '<p class="description">No choices yet.</p>'}</div>`;
   };
-  const fieldOptions = () => state.config.fields.map((field) => `<option value="${escapeHtml(field.key)}">${escapeHtml(field.label)}</option>`).join('');
+  const fieldOptions = () => state.config.fields.filter((field) => field.type !== 'page_break')
+    .map((field) => `<option value="${escapeHtml(field.key)}">${escapeHtml(field.label)}</option>`).join('');
   const conditionEditor = (condition, prefix) => {
     const rules = (condition.rules || []).map((rule, index) => {
       // translators: %d is the position of a condition rule in the list.
@@ -295,10 +290,24 @@
       return;
     }
     const field = state.config.fields[selectedIndex];
+    const backButton = `<button type="button" class="button" data-back-to-field>${escapeHtml(__('Back to field list', 'wp-easyforms'))}</button>`;
+    if (field.type === 'page_break') {
+      settingsPanel.innerHTML = `
+        <h2>${escapeHtml(fieldTypes[field.type])}</h2>
+        ${backButton}
+        ${inputRow(__('Step title (optional)', 'wp-easyforms'), 'label', field.label)}
+        <p class="description">${escapeHtml(__('Place a page break between fields to start a new step. Move it to the top to name the first step.', 'wp-easyforms'))}</p>`;
+      settingsPanel.querySelector('[data-back-to-field]').addEventListener('click', () => focusCard(selectedIndex));
+      settingsPanel.querySelector('[data-setting="label"]').addEventListener('input', (event) => {
+        field.label = event.target.value;
+        renderFields();
+      });
+      return;
+    }
     field.options = field.options || [];
     settingsPanel.innerHTML = `
       <h2>${escapeHtml(fieldTypes[field.type])}</h2>
-      <button type="button" class="button" data-back-to-field>${escapeHtml(__('Back to field list', 'wp-easyforms'))}</button>
+      ${backButton}
       ${inputRow('Label', 'label', field.label)}
       ${inputRow('Field key', 'key', field.key)}
       ${inputRow('Description', 'description', field.description)}
@@ -460,10 +469,11 @@
     button.setAttribute('aria-disabled', 'true');
     status.textContent = 'Saving…';
     try {
+      const isNew = !state.id;
       const saved = await wp.apiFetch({ path: `/wp-easyforms/v1/forms${state.id ? `/${state.id}` : ''}`, method: state.id ? 'PUT' : 'POST', data: { title: state.title, status: state.status, config: state.config } });
       state.id = saved.id;
       status.textContent = 'Saved.';
-      if (!settings.form) window.history.replaceState({}, '', `${settings.adminUrl}&id=${saved.id}`);
+      if (isNew) window.history.replaceState({}, '', `${settings.adminUrl}&id=${saved.id}`);
     } catch (error) {
       status.textContent = error.message || 'Save failed.';
     } finally {

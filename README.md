@@ -11,17 +11,19 @@ This is not an attempt to reproduce every feature, integration, or upsell found 
 ## Current feature set
 
 - Drag-and-drop (plus keyboard-friendly click and move button) form builder.
+- Ready-to-edit contact, feedback, event registration, and volunteer interest templates, plus duplication to a new draft.
 - Text, email, paragraph, dropdown, radio, checkbox, number, phone, URL, date, and hidden fields.
+- Multi-step forms with optional step titles, progress, and validation between steps.
 - Multi-rule `all`/`any` conditional display with show and hide actions.
 - Multiple email routes, each with its own multi-rule conditions, recipients, sender, reply-to, subject, and message.
 - Merge tags: `{all_fields}`, `{field:field_key}`, `{entry_id}`, `{entry_url}`, `{form_id}`, `{form_title}`, and `{site_name}`.
-- Private server-side entry storage, protected individual entry links, paginated entry browsing, deletion, and CSV export.
+- Private server-side entry storage, protected individual entry links, paginated browsing, search by answer, date filtering, deletion, and CSV export.
 - Success messages or same-site redirect confirmations.
 - Public forms rendered with `[easyform id="123"]` (add `title="true"` to show the form title), with high-contrast WCAG-oriented defaults, prominent keyboard focus, and generous control targets.
 - Schema-based server validation, allow-listed choices, capability checks, signed submission tokens, a honeypot, and anonymous rate limiting.
 - Optional Cloudflare Turnstile protection per form, with setup instructions in the builder.
 
-This is an initial focused release, not feature parity with every WPForms Pro add-on. Payments, uploads, signatures, surveys, multi-page forms, entry editing, and reusable templates are not implemented yet.
+Every built-in feature is included with the plugin and available as soon as it is activated.
 
 ## Installation and use
 
@@ -79,4 +81,4 @@ Important extension hooks:
 
 ## Roadmap
 
-The next useful increments are file uploads with private storage, automatic retention policies, multi-page forms, reusable templates, entry search, and delivery logging/retry support. Payment and marketing integrations should be separate add-ons so the core plugin remains auditable and lightweight.
+Planned improvements include file uploads with private storage, automatic retention policies, and delivery logging and retries.

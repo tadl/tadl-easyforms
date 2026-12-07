@@ -52,6 +52,10 @@ final class WP_EasyForms_Shortcode {
 		wp_enqueue_style( 'wp-easyforms-public', WP_EASYFORMS_URL . 'assets/public.css', array(), WP_EASYFORMS_VERSION );
 		wp_enqueue_script( 'wp-easyforms-public', WP_EASYFORMS_URL . 'assets/public.js', array(), WP_EASYFORMS_VERSION, true );
 
+		$fields      = $form['config']['fields'];
+		$steps       = $this->form_steps( $fields );
+		$inputs      = array_values( array_filter( $fields, static fn( $field ) => 'page_break' !== $field['type'] ) );
+		$multi_step  = count( $steps ) > 1;
 		$form_dom_id = 'wp-easyforms-' . $form['id'] . '-' . wp_unique_id();
 		$config      = array(
 			'endpoint' => rest_url( WP_EasyForms_REST_Controller::NAMESPACE . '/submit/' . $form['id'] ),
@@ -62,6 +66,9 @@ final class WP_EasyForms_Shortcode {
 				'submitting' => __( 'Submitting…', 'wp-easyforms' ),
 				'failed'     => __( 'The form could not be submitted. Try again.', 'wp-easyforms' ),
 				'success'    => __( 'Thanks! Your submission has been received.', 'wp-easyforms' ),
+				'next'       => __( 'Next', 'wp-easyforms' ),
+				/* translators: %1$d: current form step, %2$d: total steps. */
+				'step'       => __( 'Step %1$d of %2$d', 'wp-easyforms' ),
 			),
 			'fields'   => array_map(
 				static function ( $field ) {
@@ -70,7 +77,7 @@ final class WP_EasyForms_Shortcode {
 						'conditional' => $field['conditional'],
 					);
 				},
-				$form['config']['fields']
+				$inputs
 			),
 		);
 
@@ -108,9 +115,7 @@ final class WP_EasyForms_Shortcode {
 				<div class="wp-easyforms__honeypot" aria-hidden="true" inert>
 					<label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
 				</div>
-				<?php foreach ( $form['config']['fields'] as $field ) : ?>
-					<?php $this->render_field( $field, $form_dom_id ); ?>
-				<?php endforeach; ?>
+				<?php $this->render_fields( $inputs, $steps, $form_dom_id ); ?>
 				<div class="wp-easyforms__progress" role="status"></div>
 				<?php if ( $turnstile_enabled ) : ?>
 					<div class="wp-easyforms__turnstile" role="group" aria-label="<?php esc_attr_e( 'Security check', 'wp-easyforms' ); ?>" tabindex="-1" hidden>
@@ -118,11 +123,85 @@ final class WP_EasyForms_Shortcode {
 						<button class="wp-easyforms__submit" type="button" data-turnstile-cancel hidden><?php esc_html_e( 'Cancel security check', 'wp-easyforms' ); ?></button>
 					</div>
 				<?php endif; ?>
-				<button class="wp-easyforms__submit" type="submit" disabled><?php echo esc_html__( 'Submit', 'wp-easyforms' ); ?></button>
+				<div class="wp-easyforms__actions">
+					<?php if ( $multi_step ) : ?>
+						<button class="wp-easyforms__submit wp-easyforms__back" type="button" data-step-back hidden><?php esc_html_e( 'Back', 'wp-easyforms' ); ?></button>
+					<?php endif; ?>
+					<button class="wp-easyforms__submit" type="submit" disabled><?php echo esc_html__( 'Submit', 'wp-easyforms' ); ?></button>
+				</div>
 			</form>
 		</div>
 		<?php
 		return ob_get_clean();
+	}
+
+	/**
+	 * Build steps without empty groups or hidden controls as page content.
+	 *
+	 * @param array<int,array<string,mixed>> $fields Saved fields and page breaks.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function form_steps( $fields ) {
+		$steps = array();
+		$step  = array(
+			'title'  => '',
+			'fields' => array(),
+		);
+		foreach ( $fields as $field ) {
+			if ( 'page_break' === $field['type'] ) {
+				if ( $step['fields'] ) {
+					$steps[] = $step;
+				}
+				$step = array(
+					'title'  => $field['label'],
+					'fields' => array(),
+				);
+			} elseif ( 'hidden' !== $field['type'] ) {
+				$step['fields'][] = $field;
+			}
+		}
+		if ( $step['fields'] ) {
+			$steps[] = $step;
+		}
+		return $steps;
+	}
+
+	/**
+	 * Render the inputs in their steps, or as a continuous form.
+	 *
+	 * @param array<int,array<string,mixed>> $inputs Input definitions.
+	 * @param array<int,array<string,mixed>> $steps Visible inputs grouped by step.
+	 * @param string                        $form_dom_id Unique form ID.
+	 * @return void
+	 */
+	private function render_fields( $inputs, $steps, $form_dom_id ) {
+		if ( count( $steps ) < 2 ) {
+			foreach ( $inputs as $field ) {
+				$this->render_field( $field, $form_dom_id );
+			}
+			return;
+		}
+
+		foreach ( $inputs as $field ) {
+			if ( 'hidden' === $field['type'] ) {
+				$this->render_field( $field, $form_dom_id );
+			}
+		}
+		foreach ( $steps as $index => $step ) {
+			?>
+			<div data-wef-step<?php echo 0 === $index ? '' : ' hidden'; ?>>
+				<p class="wp-easyforms__step-heading" data-step-heading tabindex="-1" hidden>
+					<span data-step-count></span>
+					<?php if ( '' !== $step['title'] ) : ?>
+						<strong><?php echo esc_html( $step['title'] ); ?></strong>
+					<?php endif; ?>
+				</p>
+				<?php foreach ( $step['fields'] as $field ) : ?>
+					<?php $this->render_field( $field, $form_dom_id ); ?>
+				<?php endforeach; ?>
+			</div>
+			<?php
+		}
 	}
 
 	/** @return void */

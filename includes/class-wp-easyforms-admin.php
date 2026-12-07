@@ -30,6 +30,7 @@ final class WP_EasyForms_Admin {
 		add_action( 'admin_init', array( $this, 'register_turnstile_setting' ) );
 		add_action( 'admin_head', array( $this, 'hide_builder_menu_item' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'admin_post_wp_easyforms_duplicate', array( $this, 'duplicate_form' ) );
 		add_action( 'admin_post_wp_easyforms_export', array( $this, 'export_entries' ) );
 		add_action( 'admin_post_wp_easyforms_delete_entry', array( $this, 'delete_entry' ) );
 		add_filter( 'parent_file', array( $this, 'highlight_forms_menu' ) );
@@ -197,10 +198,9 @@ final class WP_EasyForms_Admin {
 		}
 
 		wp_enqueue_style( 'wp-easyforms-admin', WP_EASYFORMS_URL . 'assets/admin.css', array(), WP_EASYFORMS_VERSION );
-		if ( false !== strpos( $hook_suffix, 'wp-easyforms-builder' ) ) {
+		if ( false !== strpos( $hook_suffix, 'wp-easyforms-builder' ) && current_user_can( 'manage_easyforms' ) && ! $this->showing_templates() ) {
+			$form = $this->builder_form();
 			wp_enqueue_script( 'wp-easyforms-admin', WP_EASYFORMS_URL . 'assets/admin.js', array( 'wp-api-fetch', 'wp-i18n' ), WP_EASYFORMS_VERSION, true );
-			$form_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
-			$form    = $form_id ? $this->forms->find( $form_id ) : null;
 			wp_localize_script(
 				'wp-easyforms-admin',
 				'wpEasyFormsAdmin',
@@ -218,6 +218,30 @@ final class WP_EasyForms_Admin {
 		}
 	}
 
+	/** @return bool Whether the editor is choosing a starting point. */
+	private function showing_templates() {
+		return isset( $_GET['templates'] ) && ! isset( $_GET['id'] );
+	}
+
+	/** @return array<string,mixed> Saved form or starter draft to open in the editor. */
+	private function builder_form() {
+		if ( isset( $_GET['id'] ) ) {
+			$form_id = filter_var( $_GET['id'], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+			$form    = $form_id ? $this->forms->find( $form_id ) : null;
+			if ( ! $form ) {
+				wp_die( esc_html__( 'Form not found.', 'wp-easyforms' ), '', array( 'response' => 404 ) );
+			}
+			return $form;
+		}
+
+		$template = isset( $_GET['template'] ) && is_string( $_GET['template'] ) ? sanitize_key( wp_unslash( $_GET['template'] ) ) : 'blank';
+		$form     = WP_EasyForms_Templates::draft( $template );
+		if ( ! $form ) {
+			wp_die( esc_html__( 'Template not found.', 'wp-easyforms' ), '', array( 'response' => 404 ) );
+		}
+		return $form;
+	}
+
 	/** @return void */
 	public function forms_page() {
 		if ( ! current_user_can( 'manage_easyforms' ) ) {
@@ -227,7 +251,7 @@ final class WP_EasyForms_Admin {
 		?>
 		<div class="wrap">
 			<h1 class="wp-heading-inline"><?php echo esc_html__( 'EasyForms', 'wp-easyforms' ); ?></h1>
-			<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-builder' ) ); ?>"><?php echo esc_html__( 'Add New', 'wp-easyforms' ); ?></a>
+			<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-builder&templates=1' ) ); ?>"><?php echo esc_html__( 'Add New', 'wp-easyforms' ); ?></a>
 			<hr class="wp-header-end">
 			<?php if ( empty( $forms ) ) : ?>
 				<div class="wef-empty"><h2><?php echo esc_html__( 'Create your first form', 'wp-easyforms' ); ?></h2><p><?php echo esc_html__( 'Build it visually, publish it, then place its shortcode on any page.', 'wp-easyforms' ); ?></p></div>
@@ -240,7 +264,17 @@ final class WP_EasyForms_Admin {
 							<th scope="row"><strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-builder&id=' . $form['id'] ) ); ?>"><?php echo esc_html( $form['title'] ); ?></a></strong></th>
 							<td><code>[easyform id="<?php echo esc_attr( $form['id'] ); ?>"]</code></td>
 							<td><?php echo esc_html( ucfirst( $form['status'] ) ); ?></td>
-							<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $form['id'] ) ); ?>"><?php echo esc_html__( 'Entries', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %s: form title. */ echo esc_html( sprintf( __( ' for %s', 'wp-easyforms' ), $form['title'] ) ); ?></span></a></td>
+							<td>
+								<div class="wef-form-actions">
+									<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $form['id'] ) ); ?>"><?php echo esc_html__( 'Entries', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %s: form title. */ echo esc_html( sprintf( __( ' for %s', 'wp-easyforms' ), $form['title'] ) ); ?></span></a>
+									<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
+										<input type="hidden" name="action" value="wp_easyforms_duplicate">
+										<input type="hidden" name="form_id" value="<?php echo esc_attr( $form['id'] ); ?>">
+										<input type="hidden" name="_wef_duplicate_nonce" value="<?php echo esc_attr( wp_create_nonce( 'wp_easyforms_duplicate_' . $form['id'] ) ); ?>">
+										<button type="submit" class="button-link"><?php echo esc_html__( 'Duplicate to draft', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %s: form title. */ echo esc_html( sprintf( __( ' for %s', 'wp-easyforms' ), $form['title'] ) ); ?></span></button>
+									</form>
+								</div>
+							</td>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>
@@ -251,9 +285,35 @@ final class WP_EasyForms_Admin {
 	}
 
 	/** @return void */
+	private function templates_page() {
+		?>
+		<div class="wrap">
+			<h1 class="wp-heading-inline"><?php echo esc_html__( 'Add New Form', 'wp-easyforms' ); ?></h1>
+			<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms' ) ); ?>"><?php echo esc_html__( 'Back to Forms', 'wp-easyforms' ); ?></a>
+			<hr class="wp-header-end">
+			<p><?php echo esc_html__( 'Start with a blank form or choose a template. You can change all the fields and settings before you publish.', 'wp-easyforms' ); ?></p>
+			<ul class="wef-template-grid">
+				<?php foreach ( WP_EasyForms_Templates::all() as $key => $template ) : ?>
+					<li>
+						<a class="wef-template-card" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-builder&template=' . $key ) ); ?>" aria-labelledby="<?php echo esc_attr( 'wef-template-' . $key ); ?>" aria-describedby="<?php echo esc_attr( 'wef-template-description-' . $key ); ?>">
+							<h2 id="<?php echo esc_attr( 'wef-template-' . $key ); ?>"><?php echo esc_html( $template['label'] ); ?></h2>
+							<p id="<?php echo esc_attr( 'wef-template-description-' . $key ); ?>"><?php echo esc_html( $template['description'] ); ?></p>
+						</a>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		</div>
+		<?php
+	}
+
+	/** @return void */
 	public function builder_page() {
 		if ( ! current_user_can( 'manage_easyforms' ) ) {
 			wp_die( esc_html__( 'You do not have permission to manage forms.', 'wp-easyforms' ) );
+		}
+		if ( $this->showing_templates() ) {
+			$this->templates_page();
+			return;
 		}
 		?>
 		<div class="wrap wef-builder-wrap">
@@ -307,6 +367,33 @@ final class WP_EasyForms_Admin {
 	}
 
 	/** @return void */
+	public function duplicate_form() {
+		if ( ! current_user_can( 'manage_easyforms' ) ) {
+			wp_die( esc_html__( 'You do not have permission to manage forms.', 'wp-easyforms' ), '', array( 'response' => 403 ) );
+		}
+		$form_id = filter_var( $_POST['form_id'] ?? '', FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+		if ( ! $form_id ) {
+			wp_die( esc_html__( 'Form not found.', 'wp-easyforms' ), '', array( 'response' => 404 ) );
+		}
+		check_admin_referer( 'wp_easyforms_duplicate_' . $form_id, '_wef_duplicate_nonce' );
+		$form = $this->forms->find( $form_id );
+		if ( ! $form || ! in_array( $form['status'], array( 'publish', 'draft' ), true ) ) {
+			wp_die( esc_html__( 'Form not found.', 'wp-easyforms' ), '', array( 'response' => 404 ) );
+		}
+
+		/* translators: %s: original form title. */
+		$form['title']  = sprintf( __( '%s (copy)', 'wp-easyforms' ), $form['title'] );
+		$form['status'] = 'draft';
+		$new_id         = $this->forms->save( $form );
+		if ( is_wp_error( $new_id ) ) {
+			wp_die( esc_html__( 'The form could not be duplicated. Try again.', 'wp-easyforms' ), '', array( 'response' => 500 ) );
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=wp-easyforms-builder&id=' . $new_id ), 303 );
+		exit;
+	}
+
+	/** @return void */
 	public function entries_page() {
 		if ( ! current_user_can( 'manage_easyforms' ) ) {
 			wp_die( esc_html__( 'You do not have permission to view entries.', 'wp-easyforms' ) );
@@ -321,6 +408,13 @@ final class WP_EasyForms_Admin {
 		$page    = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
 		$form    = $form_id ? $this->forms->find( $form_id ) : null;
 		$forms   = $this->forms->all();
+		$inputs  = $this->entry_filter_inputs( array() );
+		if ( $form && isset( $_POST['wef_entry_filters'] ) ) {
+			check_admin_referer( 'wp_easyforms_filter_entries_' . $form_id, 'wef_entry_filters' );
+			$inputs = $this->entry_filter_inputs( $_POST );
+			$page   = isset( $_POST['paged'] ) ? max( 1, absint( $_POST['paged'] ) ) : 1;
+		}
+		$list_url = admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $form_id );
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__( 'EasyForms Entries', 'wp-easyforms' ); ?></h1>
@@ -334,57 +428,215 @@ final class WP_EasyForms_Admin {
 				<option value="<?php echo esc_attr( $item['id'] ); ?>" <?php selected( $form_id, $item['id'] ); ?>><?php echo esc_html( $item['title'] ); ?></option><?php endforeach; ?></select> <button class="button"><?php echo esc_html__( 'View', 'wp-easyforms' ); ?></button></form>
 			<?php
 			if ( $form ) :
-				$per_page    = 20;
-				$result      = $this->entries->list_for_form( $form_id, $page, $per_page );
-				$total_pages = max( 1, (int) ceil( $result['total'] / $per_page ) );
+				$export_url = admin_url( 'admin-post.php?action=wp_easyforms_export&form_id=' . $form_id );
+				$filtered   = (bool) array_filter( $inputs, static fn( $value ) => '' !== $value );
+				$filters    = $this->entry_query_filters( $inputs );
 				?>
-				<p><a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wp_easyforms_export&form_id=' . $form_id ), 'wp_easyforms_export_' . $form_id ) ); ?>"><?php echo esc_html__( 'Export CSV', 'wp-easyforms' ); ?></a></p>
-				<p><?php /* translators: %d: total number of entries. */ echo esc_html( sprintf( _n( '%d entry', '%d entries', $result['total'], 'wp-easyforms' ), $result['total'] ) ); ?></p>
-				<?php if ( empty( $result['items'] ) ) : ?>
-					<p><?php echo esc_html__( 'No entries found on this page.', 'wp-easyforms' ); ?></p>
-				<?php else : ?>
-					<div class="wef-entry-list">
-					<?php
-					foreach ( $result['items'] as $entry ) :
-						$entry_url = admin_url( 'admin.php?page=wp-easyforms-entries&entry_id=' . $entry['id'] . '&list_page=' . $page );
-						?>
-					<article class="wef-entry"><header><strong><a href="<?php echo esc_url( $entry_url ); ?>" aria-label="<?php /* translators: %d: entry ID. */ echo esc_attr( sprintf( __( 'View entry #%d', 'wp-easyforms' ), $entry['id'] ) ); ?>">#<?php echo esc_html( $entry['id'] ); ?></a></strong> <time><?php echo esc_html( get_date_from_gmt( $entry['created_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></time>
-						<a class="wef-delete" href="<?php echo esc_url( add_query_arg( 'confirm_delete', '1', $entry_url ) ); ?>"><?php esc_html_e( 'Delete', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %d: entry ID. */ echo esc_html( sprintf( __( ' entry #%d', 'wp-easyforms' ), $entry['id'] ) ); ?></span></a></header><dl>
-						<?php
-						foreach ( $entry['values'] as $key => $value ) :
-							?>
-						<dt><?php echo esc_html( $this->field_label( $form, $key ) ); ?></dt><dd><?php echo nl2br( esc_html( is_array( $value ) ? implode( ', ', $value ) : $value ) ); ?></dd><?php endforeach; ?></dl></article>
-					<?php endforeach; ?>
-					</div>
-					<?php
-				endif;
-				if ( $total_pages > 1 ) :
-					$pagination_base = add_query_arg(
-						'paged',
-						999999999,
-						admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $form_id )
-					);
-					$pagination_base = str_replace( '999999999', '%#%', $pagination_base );
+				<form method="post" action="<?php echo esc_url( $list_url ); ?>" class="wef-entry-filters">
+					<?php wp_nonce_field( 'wp_easyforms_filter_entries_' . $form_id, 'wef_entry_filters', false ); ?>
+					<label for="wef-entry-search"><?php esc_html_e( 'Search answers', 'wp-easyforms' ); ?>
+						<input type="search" id="wef-entry-search" name="entry_search" value="<?php echo esc_attr( $inputs['entry_search'] ?? '' ); ?>" maxlength="200">
+					</label>
+					<label for="wef-entry-from"><?php esc_html_e( 'From date', 'wp-easyforms' ); ?>
+						<input type="date" id="wef-entry-from" name="entry_from" value="<?php echo esc_attr( $inputs['entry_from'] ?? '' ); ?>">
+					</label>
+					<label for="wef-entry-through"><?php esc_html_e( 'Through date', 'wp-easyforms' ); ?>
+						<input type="date" id="wef-entry-through" name="entry_through" value="<?php echo esc_attr( $inputs['entry_through'] ?? '' ); ?>">
+					</label>
+					<button type="submit" class="button"><?php esc_html_e( 'Filter entries', 'wp-easyforms' ); ?></button>
+					<?php if ( $filtered ) : ?>
+						<a href="<?php echo esc_url( $list_url ); ?>"><?php esc_html_e( 'Clear filters', 'wp-easyforms' ); ?></a>
+					<?php endif; ?>
+				</form>
+				<?php
+				if ( is_wp_error( $filters ) ) :
 					?>
-					<nav class="tablenav-pages wef-pagination" aria-label="<?php echo esc_attr__( 'Entries pagination', 'wp-easyforms' ); ?>">
-						<?php
-						echo wp_kses_post(
-							paginate_links(
-								array(
-									'base'      => $pagination_base,
-									'current'   => $page,
-									'total'     => $total_pages,
-									'prev_text' => esc_html__( 'Previous', 'wp-easyforms' ),
-									'next_text' => esc_html__( 'Next', 'wp-easyforms' ),
-								)
-							)
-						);
-						?>
-					</nav>
-				<?php endif; ?>
-			<?php endif; ?>
+					<div class="notice notice-error"><p><?php echo esc_html( $filters->get_error_message() ); ?></p></div>
+					<?php
+				else :
+					$this->entry_results( $form, $page, $list_url, $export_url, $inputs, $filters, $filtered );
+				endif;
+			endif;
+			?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Render results for a selected form, including protected export and navigation.
+	 *
+	 * @param array<string,mixed>  $form Form definition.
+	 * @param int                  $page Requested page.
+	 * @param string               $list_url Form entries URL.
+	 * @param string               $export_url CSV export URL.
+	 * @param array<string,string> $inputs Submitted filters.
+	 * @param array<string,string> $filters Normalized filters for querying entries.
+	 * @param bool                 $filtered Whether filters are active.
+	 * @return void
+	 */
+	private function entry_results( $form, $page, $list_url, $export_url, $inputs, $filters, $filtered ) {
+		$form_id  = $form['id'];
+		$per_page = 20;
+		$result   = $this->entries->list_for_form( $form_id, $page, $per_page, $filters );
+		if ( is_wp_error( $result ) ) {
+			?>
+			<div class="notice notice-error"><p><?php echo esc_html( $result->get_error_message() ); ?></p></div>
+			<?php
+			return;
+		}
+		$total_pages = max( 1, (int) ceil( $result['total'] / $per_page ) );
+		?>
+		<?php if ( $filtered ) : ?>
+			<form method="post" action="<?php echo esc_url( $export_url ); ?>" class="wef-entry-export">
+				<?php wp_nonce_field( 'wp_easyforms_export_' . $form_id, '_wpnonce', false ); ?>
+				<?php $this->entry_filter_fields( $inputs ); ?>
+				<button type="submit" class="button"><?php esc_html_e( 'Export matching entries (CSV)', 'wp-easyforms' ); ?></button>
+			</form>
+		<?php else : ?>
+			<p><a class="button" href="<?php echo esc_url( wp_nonce_url( $export_url, 'wp_easyforms_export_' . $form_id ) ); ?>"><?php esc_html_e( 'Export CSV', 'wp-easyforms' ); ?></a></p>
+		<?php endif; ?>
+		<p><?php /* translators: %d: total number of entries. */ echo esc_html( sprintf( _n( '%d entry', '%d entries', $result['total'], 'wp-easyforms' ), $result['total'] ) ); ?></p>
+		<?php if ( $page > $total_pages && 0 < $result['total'] ) : ?>
+			<p><?php esc_html_e( 'No entries found on this page.', 'wp-easyforms' ); ?></p>
+		<?php elseif ( empty( $result['items'] ) ) : ?>
+			<p><?php echo esc_html( $filtered ? __( 'No entries match these filters.', 'wp-easyforms' ) : __( 'No entries yet.', 'wp-easyforms' ) ); ?></p>
+		<?php else : ?>
+			<div class="wef-entry-list">
+			<?php
+			foreach ( $result['items'] as $entry ) :
+				$entry_url = admin_url( 'admin.php?page=wp-easyforms-entries&entry_id=' . $entry['id'] . '&list_page=' . $page );
+				?>
+				<article class="wef-entry">
+					<header>
+						<strong><a href="<?php echo esc_url( $entry_url ); ?>" aria-label="<?php /* translators: %d: entry ID. */ echo esc_attr( sprintf( __( 'View entry #%d', 'wp-easyforms' ), $entry['id'] ) ); ?>">#<?php echo esc_html( $entry['id'] ); ?></a></strong>
+						<time><?php echo esc_html( get_date_from_gmt( $entry['created_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></time>
+						<a class="wef-delete" href="<?php echo esc_url( add_query_arg( 'confirm_delete', '1', $entry_url ) ); ?>"><?php esc_html_e( 'Delete', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %d: entry ID. */ echo esc_html( sprintf( __( ' entry #%d', 'wp-easyforms' ), $entry['id'] ) ); ?></span></a>
+					</header>
+					<dl>
+						<?php foreach ( $entry['values'] as $key => $value ) : ?>
+							<dt><?php echo esc_html( $this->field_label( $form, $key ) ); ?></dt>
+							<dd><?php echo nl2br( esc_html( is_array( $value ) ? implode( ', ', $value ) : $value ) ); ?></dd>
+						<?php endforeach; ?>
+					</dl>
+				</article>
+			<?php endforeach; ?>
+			</div>
+			<?php
+		endif;
+		if ( $total_pages > 1 && $filtered ) :
+			?>
+			<nav aria-label="<?php esc_attr_e( 'Entries pagination', 'wp-easyforms' ); ?>">
+				<form method="post" action="<?php echo esc_url( $list_url ); ?>" class="wef-pagination">
+					<?php wp_nonce_field( 'wp_easyforms_filter_entries_' . $form_id, 'wef_entry_filters', false ); ?>
+					<?php $this->entry_filter_fields( $inputs ); ?>
+					<button type="submit" name="paged" value="<?php echo esc_attr( min( $page - 1, $total_pages ) ); ?>" class="button" <?php disabled( 1 === $page ); ?>><?php esc_html_e( 'Previous', 'wp-easyforms' ); ?></button>
+					<span><?php /* translators: %1$d: current page, %2$d: total number of pages. */ echo esc_html( sprintf( __( 'Page %1$d of %2$d', 'wp-easyforms' ), min( $page, $total_pages ), $total_pages ) ); ?></span>
+					<button type="submit" name="paged" value="<?php echo esc_attr( $page + 1 ); ?>" class="button" <?php disabled( $total_pages <= $page ); ?>><?php esc_html_e( 'Next', 'wp-easyforms' ); ?></button>
+				</form>
+			</nav>
+			<?php
+		elseif ( $total_pages > 1 ) :
+			$pagination_base = str_replace( '999999999', '%#%', add_query_arg( 'paged', 999999999, $list_url ) );
+			?>
+			<nav class="tablenav-pages wef-pagination" aria-label="<?php echo esc_attr__( 'Entries pagination', 'wp-easyforms' ); ?>">
+				<?php
+				echo wp_kses_post(
+					paginate_links(
+						array(
+							'base'      => $pagination_base,
+							'current'   => $page,
+							'total'     => $total_pages,
+							'prev_text' => esc_html__( 'Previous', 'wp-easyforms' ),
+							'next_text' => esc_html__( 'Next', 'wp-easyforms' ),
+						)
+					)
+				);
+				?>
+			</nav>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Read search text from a POST body so an answer does not appear in a URL.
+	 *
+	 * @param array<string,mixed> $request Slashed form fields.
+	 * @return array<string,string|null>
+	 */
+	private function entry_filter_inputs( $request ) {
+		$inputs = array();
+		foreach ( array( 'entry_search', 'entry_from', 'entry_through' ) as $name ) {
+			$raw             = $request[ $name ] ?? '';
+			$value           = is_string( $raw ) ? trim( wp_unslash( $raw ) ) : null;
+			$inputs[ $name ] = null !== $value && wp_check_invalid_utf8( $value ) === $value ? $value : null;
+		}
+		if ( null !== $inputs['entry_search'] ) {
+			$inputs['entry_search'] = mb_substr( str_replace( array( "\r", "\n", "\t" ), ' ', $inputs['entry_search'] ), 0, 200, 'UTF-8' );
+		}
+		return $inputs;
+	}
+
+	/**
+	 * Convert inclusive calendar dates in the site's timezone to UTC query bounds.
+	 *
+	 * @param array<string,string|null> $inputs Search and date fields.
+	 * @return array<string,string>|WP_Error
+	 */
+	private function entry_query_filters( $inputs ) {
+		if ( in_array( null, $inputs, true ) ) {
+			return new WP_Error( 'invalid_entry_filters', __( 'Enter valid text and dates for the entry filters.', 'wp-easyforms' ) );
+		}
+		$from    = $this->entry_date( $inputs['entry_from'] );
+		$through = $this->entry_date( $inputs['entry_through'] );
+		if ( false === $from || false === $through ) {
+			return new WP_Error( 'invalid_entry_date', __( 'Enter valid dates for the entry filters.', 'wp-easyforms' ) );
+		}
+		if ( $from && $through && $from > $through ) {
+			return new WP_Error( 'invalid_entry_date_range', __( 'The through date must be on or after the from date.', 'wp-easyforms' ) );
+		}
+
+		$utc     = new DateTimeZone( 'UTC' );
+		$filters = array( 'search' => $inputs['entry_search'] );
+		if ( $from ) {
+			$filters['from_utc'] = $from->setTimezone( $utc )->format( 'Y-m-d H:i:s' );
+		}
+		if ( $through ) {
+			$filters['before_utc'] = $through->modify( '+1 day' )->setTime( 0, 0 )->setTimezone( $utc )->format( 'Y-m-d H:i:s' );
+		}
+		return $filters;
+	}
+
+	/**
+	 * Parse an optional ISO date without normalizing invalid calendar dates.
+	 *
+	 * @param string $value Date input.
+	 * @return DateTimeImmutable|false|null
+	 */
+	private function entry_date( $value ) {
+		if ( '' === $value ) {
+			return null;
+		}
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $value ) ) {
+			return false;
+		}
+		$date = DateTimeImmutable::createFromFormat( '!Y-m-d', $value, wp_timezone() );
+		return $date && $date->format( 'Y-m-d' ) === $value ? $date : false;
+	}
+
+	/**
+	 * Carry applied filters to another POST request without leaking answer text in a URL.
+	 *
+	 * @param array<string,string> $inputs Applied filters.
+	 * @return void
+	 */
+	private function entry_filter_fields( $inputs ) {
+		foreach ( $inputs as $key => $value ) {
+			if ( '' !== $value ) {
+				?>
+				<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>">
+				<?php
+			}
+		}
 	}
 
 	/**
@@ -462,45 +714,57 @@ final class WP_EasyForms_Admin {
 		if ( ! $form ) {
 			wp_die( esc_html__( 'Form not found.', 'wp-easyforms' ) );
 		}
+		$filters = $this->entry_query_filters( $this->entry_filter_inputs( $_POST ) );
+		if ( is_wp_error( $filters ) ) {
+			wp_die( esc_html( $filters->get_error_message() ), '', array( 'response' => 400 ) );
+		}
 
+		// Finish the CSV before download so a failed read cannot deliver a partial export.
+		$output = fopen( 'php://temp', 'w+b' );
+		if ( false === $output ) {
+			wp_die( esc_html__( 'Unable to create export.', 'wp-easyforms' ), '', array( 'response' => 500 ) );
+		}
+		$fields = array_filter( $form['config']['fields'], static fn( $field ) => 'page_break' !== $field['type'] );
+		$keys   = wp_list_pluck( $fields, 'key' );
+		$header = array_merge(
+			array( 'Entry ID', 'Submitted at' ),
+			array_map( fn( $field ) => $this->csv_cell( $field['label'] ), $fields )
+		);
+		try {
+			$this->write_csv_row( $output, $header );
+			foreach ( $this->entries->export_rows( $form_id, $filters ) as $entry ) {
+				$row = array( $entry['id'], $entry['created_at'] );
+				foreach ( $keys as $key ) {
+					$value = $entry['values'][ $key ] ?? '';
+					$row[] = $this->csv_cell( is_array( $value ) ? implode( ', ', $value ) : $value );
+				}
+				$this->write_csv_row( $output, $row );
+			}
+		} catch ( RuntimeException $error ) {
+			fclose( $output );
+			wp_die( esc_html( $error->getMessage() ), '', array( 'response' => 500 ) );
+		}
+		rewind( $output );
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=UTF-8' );
 		header( 'Content-Disposition: attachment; filename="easyforms-' . $form_id . '-' . gmdate( 'Y-m-d' ) . '.csv"' );
-		$output = fopen( 'php://output', 'w' );
-		if ( false === $output ) {
-			wp_die( esc_html__( 'Unable to create export.', 'wp-easyforms' ) );
-		}
-		$keys = wp_list_pluck( $form['config']['fields'], 'key' );
-		fputcsv(
-			$output,
-			array_merge(
-				array( 'Entry ID', 'Submitted at' ),
-				array_map(
-					function ( $key ) use ( $form ) {
-						return $this->csv_cell( $this->field_label( $form, $key ) );
-					},
-					$keys
-				)
-			),
-			',',
-			'"',
-			''
-		);
-		$page = 1;
-		do {
-			$result = $this->entries->list_for_form( $form_id, $page, 100 );
-			foreach ( $result['items'] as $entry ) {
-				$row = array( $entry['id'], $entry['created_at'] );
-				foreach ( $keys as $key ) {
-					$value = isset( $entry['values'][ $key ] ) ? $entry['values'][ $key ] : '';
-					$row[] = $this->csv_cell( is_array( $value ) ? implode( ', ', $value ) : $value );
-				}
-				fputcsv( $output, $row, ',', '"', '' );
-			}
-			++$page;
-		} while ( ( $page - 1 ) * 100 < $result['total'] );
+		fpassthru( $output );
 		fclose( $output );
 		exit;
+	}
+
+	/**
+	 * Write a record with the same CSV dialect for headers and values.
+	 *
+	 * @param resource         $output Temporary CSV stream.
+	 * @param list<string|int> $row Cells ready for export.
+	 * @return void
+	 * @throws RuntimeException If storage cannot write the full CSV.
+	 */
+	private function write_csv_row( $output, $row ) {
+		if ( false === fputcsv( $output, $row, ',', '"', '' ) ) {
+			throw new RuntimeException( __( 'Unable to create export.', 'wp-easyforms' ) );
+		}
 	}
 
 	/** @return void */

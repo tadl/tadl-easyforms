@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'WP_EASYFORMS_TESTING' ) ) {
 }
 
 final class WP_EasyForms_Validator {
-	const FIELD_TYPES         = array( 'text', 'email', 'textarea', 'select', 'radio', 'checkbox', 'number', 'tel', 'url', 'date', 'hidden' );
+	const FIELD_TYPES         = array( 'text', 'email', 'textarea', 'select', 'radio', 'checkbox', 'number', 'tel', 'url', 'date', 'hidden', 'page_break' );
 	const AUTOCOMPLETE_FIELDS = array( 'text', 'email', 'textarea', 'select', 'number', 'tel', 'url', 'date' );
 
 	/** @return array<string,string> Browser autocomplete purposes available to form editors. */
@@ -103,8 +103,17 @@ final class WP_EasyForms_Validator {
 			}
 			$seen_keys[ $key ] = true;
 
-			$type         = isset( $field['type'] ) && in_array( $field['type'], self::FIELD_TYPES, true ) ? $field['type'] : 'text';
-			$label        = sanitize_text_field( $field['label'] ?? '' );
+			$type  = isset( $field['type'] ) && in_array( $field['type'], self::FIELD_TYPES, true ) ? $field['type'] : 'text';
+			$label = sanitize_text_field( $field['label'] ?? '' );
+			if ( 'page_break' === $type ) {
+				$fields[] = array(
+					'key'   => $key,
+					'type'  => $type,
+					'label' => $label,
+				);
+				continue;
+			}
+
 			$autocomplete = sanitize_key( $field['autocomplete'] ?? '' );
 			$fields[]     = array(
 				'key'          => $key,
@@ -173,8 +182,14 @@ final class WP_EasyForms_Validator {
 		$errors = array();
 
 		foreach ( $fields as $field ) {
+			if ( 'page_break' === $field['type'] ) {
+				unset( $input[ $field['key'] ] );
+			}
+		}
+
+		foreach ( $fields as $field ) {
 			$key = $field['key'];
-			if ( ! $this->field_is_visible( $field, $input ) ) {
+			if ( 'page_break' === $field['type'] || ! $this->field_is_visible( $field, $input ) ) {
 				continue;
 			}
 
