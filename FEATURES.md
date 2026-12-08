@@ -1,22 +1,13 @@
-Build and publish forms in WordPress, then review submissions on your own site. The plugin includes every feature below.
+Publish event signups, feedback forms, and volunteer interest forms in WordPress, then review the responses there.
 
-## Design a form
+## Show visitors the questions that apply
 
-- Arrange fields by dragging them or using keyboard-accessible move controls.
-- Start with contact, feedback, event registration, or volunteer interest fields. Copy any saved form to a new draft for reuse.
-- Collect text, paragraphs, email addresses, phone numbers, URLs, numbers and dates. Offer dropdowns, radio buttons and checkboxes, or include hidden fields.
-- Show or hide fields based on answers. Combine rules so that all or any of them must match.
-- Split longer forms with page breaks. Visitors can go back to edit their answers before submitting.
-- Embed a published form with `[easyform id="123"]`. Choose a confirmation message or send the visitor to another page on the same site.
-- Enable Cloudflare Turnstile on forms that need additional protection from automated submissions.
+Start with a template or copy a form you already use. Arrange fields by dragging them or using keyboard controls. Show follow-up questions based on earlier answers, and split longer forms into steps visitors can review before submitting.
 
-## Route notifications
+## Send each response to the right team
 
-- Send different notifications depending on the answers. Each route has its own conditions, recipients, subject and message.
-- Choose a sender and reply-to address. Insert submitted fields, an entry ID or a protected entry link into the message.
+Route notifications based on a visitor’s answers, such as which branch they chose. Give each team its own message, including a summary of the answers or a link to the entry that authorized staff can open after signing in.
 
-## Work with entries
+## Review submissions on your own site
 
-- Find submissions by answer or date, open individual entries, and export all or matching results to CSV.
-- Delegate access to form and entry management using the `manage_easyforms` capability.
-- Use the WordPress personal-data export and erasure tools to handle entries associated with an email address.
+Authorized staff can search responses, filter by date, and export matching entries as a CSV. Built-in spam checks help reduce automated submissions, and you can add Cloudflare Turnstile to individual forms.

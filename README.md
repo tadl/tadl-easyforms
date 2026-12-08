@@ -27,11 +27,11 @@ Every built-in feature is included with the plugin and available as soon as it i
 
 ## Installation and use
 
-Follow [the usage guide](https://wordpress.tools.tadl.org/plugins/tadl-easyforms) to install the ZIP, build and embed a form, route email notifications and manage entries.
+Follow the usage guide to install the ZIP, build and embed a form, route email notifications, and manage entries. [Usage guide](https://wordpress.tools.tadl.org/plugins/tadl-easyforms/usage)
 
 ## Plugin updates
 
-See the [usage guide](https://wordpress.tools.tadl.org/plugins/tadl-easyforms) for the one-time upgrade from older installations and how to check for later releases in WordPress.
+Check for new releases under **Dashboard → Updates** in WordPress. [Update instructions](https://wordpress.tools.tadl.org/plugins/tadl-easyforms/usage)
 
 ## Security and privacy notes
 
