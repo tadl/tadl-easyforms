@@ -111,7 +111,7 @@ final class WP_EasyForms_Notification_Service {
 		$replacements = array(
 			'{all_fields}' => implode( "\n", $lines ),
 			'{entry_id}'   => (string) $entry_id,
-			'{entry_url}'  => admin_url( 'admin.php?page=wp-easyforms-entries&entry_id=' . absint( $entry_id ) ),
+			'{entry_url}'  => admin_url( 'admin.php?page=tadl-easyforms-entries&entry_id=' . absint( $entry_id ) ),
 			'{form_id}'    => (string) $form['id'],
 			'{form_title}' => $form['title'],
 			'{site_name}'  => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),

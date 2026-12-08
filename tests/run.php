@@ -195,7 +195,7 @@ expect( 1 === count( $GLOBALS['wef_test_mail'] ), 'Only a configured recipient s
 expect( array( 'it@example.com' ) === $GLOBALS['wef_test_mail'][0]['to'], 'Conditional route should use the fixed recipient.' );
 expect( in_array( 'Reply-To: alice@example.com', $GLOBALS['wef_test_mail'][0]['headers'], true ), 'A validated reply-to merge tag should be supported.' );
 expect( in_array( 'From: Example Forms <forms@example.com>', $GLOBALS['wef_test_mail'][0]['headers'], true ), 'A configured sender should be included in the mail headers.' );
-expect( false !== strpos( $GLOBALS['wef_test_mail'][0]['message'], 'https://example.com/wp-admin/admin.php?page=wp-easyforms-entries&entry_id=9' ), 'The entry URL merge tag should link to the protected admin entry.' );
+expect( false !== strpos( $GLOBALS['wef_test_mail'][0]['message'], 'https://example.com/wp-admin/admin.php?page=tadl-easyforms-entries&entry_id=9' ), 'The entry URL merge tag should link to the protected admin entry.' );
 expect( 1 === count( $GLOBALS['wef_test_actions'] ) && 'invalid_recipients' === $GLOBALS['wef_test_actions'][0][4], 'A recipient merge tag should be rejected.' );
 
 $fallback_form = $form;

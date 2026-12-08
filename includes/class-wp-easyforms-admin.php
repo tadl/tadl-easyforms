@@ -10,6 +10,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class WP_EasyForms_Admin {
+	private const FORMS_PAGE     = 'tadl-easyforms';
+	private const ENTRIES_PAGE   = 'tadl-easyforms-entries';
+	private const BUILDER_PAGE   = 'tadl-easyforms-builder';
+	private const TURNSTILE_PAGE = 'tadl-easyforms-turnstile';
+
 	/** @var WP_EasyForms_Form_Repository */
 	private $forms;
 	/** @var WP_EasyForms_Entry_Repository */
@@ -27,6 +32,7 @@ final class WP_EasyForms_Admin {
 	/** @return void */
 	public function register_hooks() {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
+		add_action( 'admin_menu', array( $this, 'redirect_legacy_page' ) );
 		add_action( 'admin_init', array( $this, 'register_turnstile_setting' ) );
 		add_action( 'admin_head', array( $this, 'hide_builder_menu_item' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
@@ -43,15 +49,55 @@ final class WP_EasyForms_Admin {
 			esc_html__( 'EasyForms', 'wp-easyforms' ),
 			esc_html__( 'EasyForms', 'wp-easyforms' ),
 			'manage_easyforms',
-			'wp-easyforms',
+			self::FORMS_PAGE,
 			array( $this, 'forms_page' ),
 			'dashicons-feedback',
 			30
 		);
-		add_submenu_page( 'wp-easyforms', esc_html__( 'Forms', 'wp-easyforms' ), esc_html__( 'Forms', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms', array( $this, 'forms_page' ) );
-		add_submenu_page( 'wp-easyforms', esc_html__( 'Entries', 'wp-easyforms' ), esc_html__( 'Entries', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-entries', array( $this, 'entries_page' ) );
-		add_submenu_page( 'wp-easyforms', esc_html__( 'Form Builder', 'wp-easyforms' ), esc_html__( 'Add New', 'wp-easyforms' ), 'manage_easyforms', 'wp-easyforms-builder', array( $this, 'builder_page' ) );
-		add_submenu_page( 'wp-easyforms', esc_html__( 'EasyForms Turnstile', 'wp-easyforms' ), esc_html__( 'Turnstile', 'wp-easyforms' ), 'manage_options', 'wp-easyforms-turnstile', array( $this, 'turnstile_page' ) );
+		add_submenu_page( self::FORMS_PAGE, esc_html__( 'Forms', 'wp-easyforms' ), esc_html__( 'Forms', 'wp-easyforms' ), 'manage_easyforms', self::FORMS_PAGE, array( $this, 'forms_page' ) );
+		add_submenu_page( self::FORMS_PAGE, esc_html__( 'Entries', 'wp-easyforms' ), esc_html__( 'Entries', 'wp-easyforms' ), 'manage_easyforms', self::ENTRIES_PAGE, array( $this, 'entries_page' ) );
+		add_submenu_page( self::FORMS_PAGE, esc_html__( 'Form Builder', 'wp-easyforms' ), esc_html__( 'Add New', 'wp-easyforms' ), 'manage_easyforms', self::BUILDER_PAGE, array( $this, 'builder_page' ) );
+		add_submenu_page( self::FORMS_PAGE, esc_html__( 'EasyForms Turnstile', 'wp-easyforms' ), esc_html__( 'Turnstile', 'wp-easyforms' ), 'manage_options', self::TURNSTILE_PAGE, array( $this, 'turnstile_page' ) );
+	}
+
+	/** Redirect bookmarks and links in previously sent entry notifications. */
+	public function redirect_legacy_page() {
+		global $pagenow;
+
+		if ( 'admin.php' !== $pagenow || 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+			return;
+		}
+
+		$pages  = array(
+			'wp-easyforms'           => array( self::FORMS_PAGE, 'manage_easyforms', array() ),
+			'wp-easyforms-entries'   => array( self::ENTRIES_PAGE, 'manage_easyforms', array( 'entry_id', 'form_id', 'paged', 'list_page', 'entry_deleted', 'confirm_delete' ) ),
+			'wp-easyforms-builder'   => array( self::BUILDER_PAGE, 'manage_easyforms', array( 'id', 'templates', 'template' ) ),
+			'wp-easyforms-turnstile' => array( self::TURNSTILE_PAGE, 'manage_options', array( 'settings-updated' ) ),
+		);
+		$legacy = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? wp_unslash( $_GET['page'] ) : '';
+		if ( ! isset( $pages[ $legacy ] ) ) {
+			return;
+		}
+		list( $page, $capability, $params ) = $pages[ $legacy ];
+		if ( ! current_user_can( $capability ) ) {
+			return;
+		}
+
+		$args = array( 'page' => $page );
+		foreach ( $params as $param ) {
+			$value = isset( $_GET[ $param ] ) && is_string( $_GET[ $param ] ) ? wp_unslash( $_GET[ $param ] ) : '';
+			if ( 'template' === $param ) {
+				$value = sanitize_key( $value );
+				if ( '' !== $value ) {
+					$args[ $param ] = $value;
+				}
+			} elseif ( 'settings-updated' === $param ? 'true' === $value : preg_match( '/\A[0-9]+\z/', $value ) ) {
+				$args[ $param ] = $value;
+			}
+		}
+		if ( wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) ) ) {
+			exit;
+		}
 	}
 
 	/** @return void */
@@ -164,7 +210,7 @@ final class WP_EasyForms_Admin {
 	 * @return void
 	 */
 	public function hide_builder_menu_item() {
-		remove_submenu_page( 'wp-easyforms', 'wp-easyforms-builder' );
+		remove_submenu_page( self::FORMS_PAGE, self::BUILDER_PAGE );
 	}
 
 	/**
@@ -176,7 +222,7 @@ final class WP_EasyForms_Admin {
 	public function highlight_forms_menu( $parent_file ) {
 		global $plugin_page;
 
-		return 'wp-easyforms-builder' === $plugin_page ? 'wp-easyforms' : $parent_file;
+		return self::BUILDER_PAGE === $plugin_page ? self::FORMS_PAGE : $parent_file;
 	}
 
 	/**
@@ -188,17 +234,17 @@ final class WP_EasyForms_Admin {
 	public function highlight_forms_submenu( $submenu_file ) {
 		global $plugin_page;
 
-		return 'wp-easyforms-builder' === $plugin_page ? 'wp-easyforms' : $submenu_file;
+		return self::BUILDER_PAGE === $plugin_page ? self::FORMS_PAGE : $submenu_file;
 	}
 
 	/** @return void */
 	public function enqueue_assets( $hook_suffix ) {
-		if ( false === strpos( $hook_suffix, 'wp-easyforms' ) ) {
+		if ( false === strpos( $hook_suffix, self::FORMS_PAGE ) ) {
 			return;
 		}
 
 		wp_enqueue_style( 'wp-easyforms-admin', WP_EASYFORMS_URL . 'assets/admin.css', array(), WP_EASYFORMS_VERSION );
-		if ( false !== strpos( $hook_suffix, 'wp-easyforms-builder' ) && current_user_can( 'manage_easyforms' ) && ! $this->showing_templates() ) {
+		if ( false !== strpos( $hook_suffix, self::BUILDER_PAGE ) && current_user_can( 'manage_easyforms' ) && ! $this->showing_templates() ) {
 			$form = $this->builder_form();
 			wp_enqueue_script( 'wp-easyforms-admin', WP_EASYFORMS_URL . 'assets/admin.js', array( 'wp-api-fetch', 'wp-i18n' ), WP_EASYFORMS_VERSION, true );
 			wp_localize_script(
@@ -207,8 +253,8 @@ final class WP_EasyForms_Admin {
 				array(
 					'form'                 => $form,
 					'nonce'                => wp_create_nonce( 'wp_rest' ),
-					'listUrl'              => admin_url( 'admin.php?page=wp-easyforms' ),
-					'adminUrl'             => admin_url( 'admin.php?page=wp-easyforms-builder' ),
+					'listUrl'              => admin_url( 'admin.php?page=tadl-easyforms' ),
+					'adminUrl'             => admin_url( 'admin.php?page=tadl-easyforms-builder' ),
 					'adminEmail'           => sanitize_email( get_option( 'admin_email' ) ),
 					'siteName'             => sanitize_text_field( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ),
 					'autocompletePurposes' => WP_EasyForms_Validator::autocomplete_purposes(),
@@ -251,7 +297,7 @@ final class WP_EasyForms_Admin {
 		?>
 		<div class="wrap">
 			<h1 class="wp-heading-inline"><?php echo esc_html__( 'EasyForms', 'wp-easyforms' ); ?></h1>
-			<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-builder&templates=1' ) ); ?>"><?php echo esc_html__( 'Add New', 'wp-easyforms' ); ?></a>
+			<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=tadl-easyforms-builder&templates=1' ) ); ?>"><?php echo esc_html__( 'Add New', 'wp-easyforms' ); ?></a>
 			<hr class="wp-header-end">
 			<?php if ( empty( $forms ) ) : ?>
 				<div class="wef-empty"><h2><?php echo esc_html__( 'Create your first form', 'wp-easyforms' ); ?></h2><p><?php echo esc_html__( 'Build it visually, publish it, then place its shortcode on any page.', 'wp-easyforms' ); ?></p></div>
@@ -261,12 +307,12 @@ final class WP_EasyForms_Admin {
 					<tbody>
 					<?php foreach ( $forms as $form ) : ?>
 						<tr>
-							<th scope="row"><strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-builder&id=' . $form['id'] ) ); ?>"><?php echo esc_html( $form['title'] ); ?></a></strong></th>
+							<th scope="row"><strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=tadl-easyforms-builder&id=' . $form['id'] ) ); ?>"><?php echo esc_html( $form['title'] ); ?></a></strong></th>
 							<td><code>[easyform id="<?php echo esc_attr( $form['id'] ); ?>"]</code></td>
 							<td><?php echo esc_html( ucfirst( $form['status'] ) ); ?></td>
 							<td>
 								<div class="wef-form-actions">
-									<a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $form['id'] ) ); ?>"><?php echo esc_html__( 'Entries', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %s: form title. */ echo esc_html( sprintf( __( ' for %s', 'wp-easyforms' ), $form['title'] ) ); ?></span></a>
+									<a href="<?php echo esc_url( admin_url( 'admin.php?page=tadl-easyforms-entries&form_id=' . $form['id'] ) ); ?>"><?php echo esc_html__( 'Entries', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %s: form title. */ echo esc_html( sprintf( __( ' for %s', 'wp-easyforms' ), $form['title'] ) ); ?></span></a>
 									<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
 										<input type="hidden" name="action" value="wp_easyforms_duplicate">
 										<input type="hidden" name="form_id" value="<?php echo esc_attr( $form['id'] ); ?>">
@@ -289,13 +335,13 @@ final class WP_EasyForms_Admin {
 		?>
 		<div class="wrap">
 			<h1 class="wp-heading-inline"><?php echo esc_html__( 'Add New Form', 'wp-easyforms' ); ?></h1>
-			<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms' ) ); ?>"><?php echo esc_html__( 'Back to Forms', 'wp-easyforms' ); ?></a>
+			<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=tadl-easyforms' ) ); ?>"><?php echo esc_html__( 'Back to Forms', 'wp-easyforms' ); ?></a>
 			<hr class="wp-header-end">
 			<p><?php echo esc_html__( 'Start with a blank form or choose a template. You can change all the fields and settings before you publish.', 'wp-easyforms' ); ?></p>
 			<ul class="wef-template-grid">
 				<?php foreach ( WP_EasyForms_Templates::all() as $key => $template ) : ?>
 					<li>
-						<a class="wef-template-card" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-builder&template=' . $key ) ); ?>" aria-labelledby="<?php echo esc_attr( 'wef-template-' . $key ); ?>" aria-describedby="<?php echo esc_attr( 'wef-template-description-' . $key ); ?>">
+						<a class="wef-template-card" href="<?php echo esc_url( admin_url( 'admin.php?page=tadl-easyforms-builder&template=' . $key ) ); ?>" aria-labelledby="<?php echo esc_attr( 'wef-template-' . $key ); ?>" aria-describedby="<?php echo esc_attr( 'wef-template-description-' . $key ); ?>">
 							<h2 id="<?php echo esc_attr( 'wef-template-' . $key ); ?>"><?php echo esc_html( $template['label'] ); ?></h2>
 							<p id="<?php echo esc_attr( 'wef-template-description-' . $key ); ?>"><?php echo esc_html( $template['description'] ); ?></p>
 						</a>
@@ -320,7 +366,7 @@ final class WP_EasyForms_Admin {
 			<div class="wef-builder-header">
 				<div>
 					<h1 class="wp-heading-inline"><?php echo esc_html__( 'EasyForms Builder', 'wp-easyforms' ); ?></h1>
-					<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms' ) ); ?>"><?php echo esc_html__( 'Back to Forms', 'wp-easyforms' ); ?></a>
+					<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=tadl-easyforms' ) ); ?>"><?php echo esc_html__( 'Back to Forms', 'wp-easyforms' ); ?></a>
 				</div>
 				<div><span id="wef-save-status" role="status" aria-live="polite"></span> <button type="button" class="button button-primary" id="wef-save"><?php echo esc_html__( 'Save Form', 'wp-easyforms' ); ?></button></div>
 			</div>
@@ -352,7 +398,7 @@ final class WP_EasyForms_Admin {
 								<summary><?php echo esc_html__( 'Turnstile setup', 'wp-easyforms' ); ?></summary>
 								<?php $this->turnstile_widget_steps(); ?>
 								<?php if ( current_user_can( 'manage_options' ) ) : ?>
-									<p><?php echo esc_html__( 'Save the keys on the Turnstile settings page, then enable protection here and save this form.', 'wp-easyforms' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=wp-easyforms-turnstile' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html__( 'Turnstile settings (opens in a new tab)', 'wp-easyforms' ); ?></a></p>
+									<p><?php echo esc_html__( 'Save the keys on the Turnstile settings page, then enable protection here and save this form.', 'wp-easyforms' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=tadl-easyforms-turnstile' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html__( 'Turnstile settings (opens in a new tab)', 'wp-easyforms' ); ?></a></p>
 								<?php else : ?>
 									<p><?php echo esc_html__( 'Ask a site administrator to save the keys in EasyForms → Turnstile before enabling protection on this form.', 'wp-easyforms' ); ?></p>
 								<?php endif; ?>
@@ -389,7 +435,7 @@ final class WP_EasyForms_Admin {
 			wp_die( esc_html__( 'The form could not be duplicated. Try again.', 'wp-easyforms' ), '', array( 'response' => 500 ) );
 		}
 
-		wp_safe_redirect( admin_url( 'admin.php?page=wp-easyforms-builder&id=' . $new_id ), 303 );
+		wp_safe_redirect( admin_url( 'admin.php?page=tadl-easyforms-builder&id=' . $new_id ), 303 );
 		exit;
 	}
 
@@ -414,14 +460,14 @@ final class WP_EasyForms_Admin {
 			$inputs = $this->entry_filter_inputs( $_POST );
 			$page   = isset( $_POST['paged'] ) ? max( 1, absint( $_POST['paged'] ) ) : 1;
 		}
-		$list_url = admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $form_id );
+		$list_url = admin_url( 'admin.php?page=tadl-easyforms-entries&form_id=' . $form_id );
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__( 'EasyForms Entries', 'wp-easyforms' ); ?></h1>
 			<?php if ( isset( $_GET['entry_deleted'] ) ) : ?>
 				<div class="notice notice-success"><p><?php esc_html_e( 'Entry deleted.', 'wp-easyforms' ); ?></p></div>
 			<?php endif; ?>
-			<form method="get"><input type="hidden" name="page" value="wp-easyforms-entries"><label for="wef-form-filter"><?php echo esc_html__( 'Form', 'wp-easyforms' ); ?></label> <select id="wef-form-filter" name="form_id"><option value=""><?php echo esc_html__( 'Choose a form', 'wp-easyforms' ); ?></option>
+			<form method="get"><input type="hidden" name="page" value="<?php echo esc_attr( self::ENTRIES_PAGE ); ?>"><label for="wef-form-filter"><?php echo esc_html__( 'Form', 'wp-easyforms' ); ?></label> <select id="wef-form-filter" name="form_id"><option value=""><?php echo esc_html__( 'Choose a form', 'wp-easyforms' ); ?></option>
 			<?php
 			foreach ( $forms as $item ) :
 				?>
@@ -504,7 +550,7 @@ final class WP_EasyForms_Admin {
 			<div class="wef-entry-list">
 			<?php
 			foreach ( $result['items'] as $entry ) :
-				$entry_url = admin_url( 'admin.php?page=wp-easyforms-entries&entry_id=' . $entry['id'] . '&list_page=' . $page );
+				$entry_url = admin_url( 'admin.php?page=tadl-easyforms-entries&entry_id=' . $entry['id'] . '&list_page=' . $page );
 				?>
 				<article class="wef-entry">
 					<header>
@@ -653,13 +699,13 @@ final class WP_EasyForms_Admin {
 
 		$form      = $this->forms->find( $entry['form_id'] );
 		$list_page = isset( $_GET['list_page'] ) ? max( 1, absint( $_GET['list_page'] ) ) : 1;
-		$back_url  = admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $entry['form_id'] );
+		$back_url  = admin_url( 'admin.php?page=tadl-easyforms-entries&form_id=' . $entry['form_id'] );
 		if ( $list_page > 1 ) {
 			$back_url = add_query_arg( 'paged', $list_page, $back_url );
 		}
 		$form_title     = $form ? $form['title'] : sprintf( /* translators: %d: form ID. */ __( 'Form #%d', 'wp-easyforms' ), $entry['form_id'] );
 		$confirm_delete = isset( $_GET['confirm_delete'] );
-		$entry_url      = admin_url( 'admin.php?page=wp-easyforms-entries&entry_id=' . $entry['id'] . '&list_page=' . $list_page );
+		$entry_url      = admin_url( 'admin.php?page=tadl-easyforms-entries&entry_id=' . $entry['id'] . '&list_page=' . $list_page );
 		?>
 		<div class="wrap">
 			<h1>
@@ -781,7 +827,7 @@ final class WP_EasyForms_Admin {
 		if ( ! $this->entries->delete( $entry_id ) ) {
 			wp_die( esc_html__( 'Could not delete the entry. Try again.', 'wp-easyforms' ) );
 		}
-		wp_safe_redirect( admin_url( 'admin.php?page=wp-easyforms-entries&form_id=' . $entry['form_id'] . '&entry_deleted=1' ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=tadl-easyforms-entries&form_id=' . $entry['form_id'] . '&entry_deleted=1' ) );
 		exit;
 	}
 
