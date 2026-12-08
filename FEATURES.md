@@ -6,7 +6,7 @@ Start with a template or copy a form you already use. Arrange fields by dragging
 
 ## Send each response to the right team
 
-Route notifications based on a visitor’s answers, such as which branch they chose. Give each team its own message, including a summary of the answers or a link to the entry that authorized staff can open after signing in.
+Route notifications based on a visitor’s answers, such as the topic they selected. Give each team its own message, including a summary of the answers or a link to the entry that authorized staff can open after signing in.
 
 ## Review submissions on your own site
 
