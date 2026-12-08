@@ -1,8 +1,8 @@
-# WP EasyForms user guide
+# TADL EasyForms user guide
 
-## Install WP EasyForms
+## Install TADL EasyForms
 
-Install and activate [WP Site Versions](https://wordpress.tools.tadl.org/plugins/wp-site-versions) before installing or updating WP EasyForms. WP EasyForms requires WordPress 6.5 or later.
+Install and activate [TADL Site Versions](https://wordpress.tools.tadl.org/plugins/tadl-site-versions) before installing or updating TADL EasyForms. TADL EasyForms requires WordPress 6.5 or later.
 
 Download the published ZIP from this catalog page. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**, choose the ZIP and select **Install Now**, then **Activate Plugin**.
 
@@ -57,13 +57,8 @@ Select **Export matching entries (CSV)** with filters applied, or **Clear filter
 
 For personal-data requests, review form entries in **EasyForms → Entries**. Verify which information belongs to the requester and redact other people's information before sharing a copy. Review the site's retention policy before deleting an entry. Handle these entries alongside WordPress's personal-data export and erasure tools.
 
-## Updating WP EasyForms
+## Updating TADL EasyForms
 
-**Sites running 0.1.10 or earlier** need one manual ZIP replacement to start receiving TADL updates. Repeat these steps on each WordPress installation that has an older copy.
+If the site still runs **WP EasyForms**, have its WordPress administrator back up the site and switch from `wp-easyforms` to `tadl-easyforms` together with TADL Site Versions. The new ZIP appears as a separate plugin. Deactivate the old copy and move its directory out of `wp-content/plugins` before activating the new copy.
 
-1. Download the published WP EasyForms ZIP (0.1.11 or later) from [TADL WordPress Tools](https://wordpress.tools.tadl.org/plugins/wp-easyforms).
-2. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**. Choose the ZIP and click **Install Now**.
-3. Check the installed and uploaded versions, then click **Replace current with uploaded**. This updates the plugin files in place and keeps your forms and entries.
-4. Under **Plugins → Installed Plugins**, verify that WP EasyForms is active and shows the uploaded version.
-
-**For subsequent releases**, keep WP EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the WP EasyForms row. You can also select WP EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
+**For subsequent releases**, keep TADL EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the TADL EasyForms row. You can also select TADL EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.

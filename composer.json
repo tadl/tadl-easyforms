@@ -1,5 +1,5 @@
 {
-  "name": "tadl/wp-easyforms",
+  "name": "tadl/tadl-easyforms",
   "description": "Secure drag-and-drop forms for WordPress.",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",

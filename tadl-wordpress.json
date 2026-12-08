@@ -1,8 +1,8 @@
 {
   "kind": "plugin",
-  "slug": "wp-easyforms",
+  "slug": "tadl-easyforms",
   "package_paths": [
-    "wp-easyforms.php",
+    "tadl-easyforms.php",
     "uninstall.php",
     "assets/",
     "includes/",

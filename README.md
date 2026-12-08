@@ -1,10 +1,10 @@
-# WP EasyForms
+# TADL EasyForms
 
-WP EasyForms is a self-hosted WordPress form builder for organizations that need control of their submission data. It provides a visual form editor, conditional fields, stored entries, conditional email routing, CSV export, and accessible responsive forms without a hosted form service.
+TADL EasyForms is a self-hosted WordPress form builder for organizations that need control of their submission data. It provides a visual form editor, conditional fields, stored entries, conditional email routing, CSV export, and accessible responsive forms without a hosted form service.
 
 ## Why this exists
 
-We built WP EasyForms because too many WordPress form plugins are either unnecessarily complicated or reserve practical features—such as stored entries, conditional fields, and useful notification routing—for recurring paid plans. We wanted a small, understandable plugin that covers the features our websites actually need, keeps submission data on our servers, and does not depend on a subscription or hosted form service.
+We built TADL EasyForms because too many WordPress form plugins are either unnecessarily complicated or reserve practical features—such as stored entries, conditional fields, and useful notification routing—for recurring paid plans. We wanted a small, understandable plugin that covers the features our websites actually need, keeps submission data on our servers, and does not depend on a subscription or hosted form service.
 
 This is not an attempt to reproduce every feature, integration, or upsell found in a large commercial form platform. The goal is a focused, secure, accessible form builder that is straightforward to operate and maintain.
 
@@ -27,11 +27,11 @@ Every built-in feature is included with the plugin and available as soon as it i
 
 ## Installation and use
 
-Follow [the usage guide](https://wordpress.tools.tadl.org/plugins/wp-easyforms) to install the ZIP, build and embed a form, route email notifications and manage entries.
+Follow [the usage guide](https://wordpress.tools.tadl.org/plugins/tadl-easyforms) to install the ZIP, build and embed a form, route email notifications and manage entries.
 
 ## Plugin updates
 
-See the [usage guide](https://wordpress.tools.tadl.org/plugins/wp-easyforms) for the one-time upgrade from older installations and how to check for later releases in WordPress.
+See the [usage guide](https://wordpress.tools.tadl.org/plugins/tadl-easyforms) for the one-time upgrade from older installations and how to check for later releases in WordPress.
 
 ## Security and privacy notes
 

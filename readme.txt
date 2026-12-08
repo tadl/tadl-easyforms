@@ -1,9 +1,9 @@
-=== WP EasyForms ===
+=== TADL EasyForms ===
 Tags: forms, form builder, conditional logic, entries, email
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.1
+Stable tag: 0.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,31 +11,29 @@ Secure, self-hosted forms with a visual builder, conditional fields, stored entr
 
 == Description ==
 
-WP EasyForms provides built-in templates, a drag-and-drop builder, multi-step forms, conditional fields and email routing, private entry storage, entry search, and CSV export. Every built-in feature is available on activation.
+TADL EasyForms provides built-in templates, a drag-and-drop builder, multi-step forms, conditional fields and email routing, private entry storage, entry search, and CSV export. Every built-in feature is available on activation.
 
 Use `[easyform id="123"]` to embed a published form.
 
 == Installation ==
 
-Install and activate [WP Site Versions](https://wordpress.tools.tadl.org/plugins/wp-site-versions) before installing or updating WP EasyForms.
+Install and activate [TADL Site Versions](https://wordpress.tools.tadl.org/plugins/tadl-site-versions) before installing or updating TADL EasyForms.
 
 1. Upload the plugin directory to `/wp-content/plugins/`.
-2. Activate WP EasyForms.
+2. Activate TADL EasyForms.
 3. Create and publish a form under EasyForms in the WordPress admin.
 4. Place the form shortcode on a page.
 
-= Updating WP EasyForms =
+= Updating TADL EasyForms =
 
-**Sites running 0.1.10 or earlier** need one manual ZIP replacement to start receiving TADL updates. Repeat these steps on each WordPress installation that has an older copy.
+If the site still runs **WP EasyForms**, have its WordPress administrator back up the site and switch from `wp-easyforms` to `tadl-easyforms` together with TADL Site Versions. The new ZIP appears as a separate plugin. Deactivate the old copy and move its directory out of `wp-content/plugins` before activating the new copy.
 
-1. Download the published WP EasyForms ZIP (0.1.11 or later) from [TADL WordPress Tools](https://wordpress.tools.tadl.org/plugins/wp-easyforms).
-2. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**. Choose the ZIP and click **Install Now**.
-3. Check the installed and uploaded versions, then click **Replace current with uploaded**. This updates the plugin files in place and keeps your forms and entries.
-4. Under **Plugins → Installed Plugins**, verify that WP EasyForms is active and shows the uploaded version.
-
-**For subsequent releases**, keep WP EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the WP EasyForms row. You can also select WP EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
+**For subsequent releases**, keep TADL EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the TADL EasyForms row. You can also select TADL EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
 
 == Changelog ==
+
+= 0.3.2 =
+* Rename the plugin to TADL EasyForms and adopt the `tadl-easyforms` package slug.
 
 = 0.3.1 =
 * Verify compatibility with WordPress 7.2.
