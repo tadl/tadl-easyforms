@@ -26,9 +26,7 @@ Install and activate [TADL Site Versions](https://wordpress.tools.tadl.org/plugi
 
 = Updating TADL EasyForms =
 
-If the site still runs **WP EasyForms**, have its WordPress administrator back up the site and switch from `wp-easyforms` to `tadl-easyforms` together with TADL Site Versions. The new ZIP appears as a separate plugin. Deactivate the old copy and move its directory out of `wp-content/plugins` before activating the new copy.
-
-**For subsequent releases**, keep TADL EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the TADL EasyForms row. You can also select TADL EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
+Keep TADL EasyForms active. To check for a new release, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the TADL EasyForms row, or select it under **Dashboard → Updates** and click **Update Plugins**. To install later releases automatically, select **Enable auto-updates** on the plugin row.
 
 == Changelog ==
 
