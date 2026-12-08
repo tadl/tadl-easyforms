@@ -1,9 +1,9 @@
 === WP EasyForms ===
 Tags: forms, form builder, conditional logic, entries, email
 Requires at least: 6.5
-Tested up to: 7.1.5
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,6 +36,9 @@ Install and activate [WP Site Versions](https://wordpress.tools.tadl.org/plugins
 **For subsequent releases**, keep WP EasyForms active. After a new version is published, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the WP EasyForms row. You can also select WP EasyForms on **Dashboard → Updates** and click **Update Plugins**. To have WordPress install later releases automatically, select **Enable auto-updates** on the plugin row.
 
 == Changelog ==
+
+= 0.3.1 =
+* Verify compatibility with WordPress 7.2.
 
 = 0.3.0 =
 * Start with a built-in template or duplicate an existing form as a draft.
