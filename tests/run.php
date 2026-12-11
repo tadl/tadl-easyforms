@@ -40,6 +40,7 @@ function admin_url( $path = '' ) { return 'https://example.com/wp-admin/' . ltri
 function home_url() { return 'https://example.com/library'; }
 function wp_parse_url( $url, $component ) { return parse_url( $url, $component ); }
 function wp_unslash( $value ) { return stripslashes( $value ); }
+function wp_json_encode( $value ) { return json_encode( $value ); }
 function apply_filters( $name, $value ) { return $value; }
 function get_transient( $key ) { return $GLOBALS['wef_test_transients'][ $key ] ?? false; }
 function set_transient( $key, $value ) { $GLOBALS['wef_test_transients'][ $key ] = $value; }
@@ -72,6 +73,7 @@ require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-submission-token
 require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-notification-service.php';
 require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-turnstile.php';
 require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-rest-controller.php';
+require_once dirname( __DIR__ ) . '/includes/class-wp-easyforms-csv.php';
 
 $tests = 0;
 function expect( $condition, $message ) {
@@ -333,4 +335,50 @@ $enable_form['config']['turnstile_enabled'] = false;
 $result = $controller->save_form( $make_request( $enable_form ) );
 expect( ! is_wp_error( $result ) && false === $result['config']['turnstile_enabled'], 'An administrator should be able to turn off protection even when keys are missing.' );
 
+foreach ( array( 'show', 'hide' ) as $action ) {
+	foreach ( array(
+		array(),
+		array( array( 'field' => '', 'operator' => 'is_empty' ) ),
+		array( array( 'field' => 'department', 'operator' => 'unknown' ) ),
+		array( array( 'field' => 'department', 'operator' => 'equals', 'value' => 'it' ), array( 'field' => 'removed', 'operator' => 'not_empty' ) ),
+	) as $rules ) {
+		$broken = $form;
+		$broken['config']['notifications'][0]['conditional'] = array( 'enabled' => true, 'action' => $action, 'rules' => $rules );
+		$validation = $validator->form_definition( $broken );
+		expect( is_wp_error( $validation ) && 'invalid_notification_condition' === $validation->code, 'Reject incomplete routes on save.' );
+		$broken['config']['notifications'][1] = $fallback_form['config']['notifications'][0];
+		$broken['config']['notifications'][1]['to'] = 'other@example.org';
+		$GLOBALS['wef_test_mail'] = array();
+		$notifications->send( $broken, 42, array( 'department' => 'it' ) );
+		expect( array( array( 'other@example.org' ) ) === array_column( $GLOBALS['wef_test_mail'], 'to' ), 'Skip incomplete routes before applying either action and keep unconditional delivery.' );
+	}
+}
+foreach ( array( 'is_empty' => true, 'not_empty' => false ) as $operator => $expected ) {
+	$group = array( 'rules' => array( array( 'field' => 'topics', 'operator' => $operator ) ) );
+	expect( $conditions->matches( $group, array( 'topics' => array() ) ) === $expected, 'An unchecked group is empty.' );
+	expect( $conditions->matches( $group, array( 'topics' => array( '0' ) ) ) !== $expected, 'The zero value is a selection.' );
+}
+$source = $forms->form;
+$removed = $source;
+$removed['config']['fields'] = array();
+$result = $controller->save_form( $make_request( $removed ) );
+expect( ! is_wp_error( $result ) && in_array( 'department', $result['config']['retired_keys'], true ), 'Reserve removed keys.' );
+$result = $controller->save_form( $make_request( $source ) );
+expect( is_wp_error( $result ) && 'retired_field_key' === $result->code, 'Reject reuse of a retired key.' );
+
+$csv = fopen( 'php://memory', 'w+b' );
+$history = array(
+	array( 'id' => 4, 'created_at' => '2026-01-04', 'field_labels' => array( 'new' => 'Topic' ), 'values' => array( 'new' => '=test' ) ),
+	array( 'id' => 3, 'created_at' => '2026-01-03', 'field_labels' => array( 'topic' => 'Updated' ), 'values' => array( 'topic' => 'second' ) ),
+	array( 'id' => 2, 'created_at' => '2026-01-02', 'field_labels' => array( 'topic' => 'Topic' ), 'values' => array( 'topic' => array( 'first', 'choice' ) ) ),
+	array( 'id' => 1, 'created_at' => '2026-01-01', 'values' => array( 'topic' => 'legacy' ) ),
+);
+WP_EasyForms_CSV::write( $csv, array( array( 'key' => 'new', 'type' => 'text', 'label' => 'Topic' ) ), $history );
+rewind( $csv );
+expect( array( 'Entry ID', 'Submitted at', '[new] Topic', '[topic] Updated', '[topic] Topic', 'Legacy field [topic]' ) === fgetcsv( $csv, 0, ',', '"', '' ), 'Export distinct headings across edits.' );
+foreach ( array( "'=test", 'second', 'first, choice', 'legacy' ) as $offset => $answer ) {
+	$row = array_slice( fgetcsv( $csv, 0, ',', '"', '' ), 2 );
+	expect( array( $offset => $answer ) === array_filter( $row ), 'Export each answer exactly once under its original heading.' );
+}
+fclose( $csv );
 echo "OK ({$tests} assertions)\n";

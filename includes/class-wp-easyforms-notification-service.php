@@ -39,9 +39,13 @@ final class WP_EasyForms_Notification_Service {
 			if ( empty( $notification['enabled'] ) ) {
 				continue;
 			}
+			if ( ! WP_EasyForms_Condition_Evaluator::valid_route( $notification, $form['config']['fields'] ) ) {
+				do_action( 'wp_easyforms_notification_failed', $form['id'], $entry_id, $notification, 'invalid_condition' );
+				continue;
+			}
 			if ( ! empty( $notification['conditional']['enabled'] ) ) {
 				$matched = $this->conditions->matches( $notification['conditional'], $values );
-				$send    = 'hide' === $notification['conditional']['action'] ? ! $matched : $matched;
+				$send    = 'hide' === ( $notification['conditional']['action'] ?? 'show' ) ? ! $matched : $matched;
 				if ( ! $send ) {
 					continue;
 				}

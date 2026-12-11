@@ -9,8 +9,8 @@
       case 'not_contains': return !values.some((value) => value.toLowerCase().includes(expected.toLowerCase()));
       case 'greater_than': return values[0] !== '' && Number(values[0]) > Number(expected);
       case 'less_than': return values[0] !== '' && Number(values[0]) < Number(expected);
-      case 'is_empty': return values.length === 1 && values[0].trim() === '';
-      case 'not_empty': return !(values.length === 1 && values[0].trim() === '');
+      case 'is_empty': return !values.length || (values.length === 1 && values[0].trim() === '');
+      case 'not_empty': return values.length > 0 && (values.length > 1 || values[0].trim() !== '');
       default: return values.includes(expected);
     }
   };

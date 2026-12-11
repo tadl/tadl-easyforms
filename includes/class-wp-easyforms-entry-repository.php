@@ -15,21 +15,23 @@ final class WP_EasyForms_Entry_Repository {
 	 *
 	 * @param int                 $form_id Form ID.
 	 * @param array<string,mixed> $values Sanitized values.
+	 * @param array<string,string> $labels Answer labels from the submitted form revision.
 	 * @return int|WP_Error
 	 */
-	public function create( $form_id, $values ) {
+	public function create( $form_id, $values, $labels = array() ) {
 		global $wpdb;
 
 		$inserted = $wpdb->insert(
 			$this->table_name(),
 			array(
-				'form_id'     => absint( $form_id ),
-				'status'      => 'unread',
-				'values_json' => wp_json_encode( $values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
-				'user_id'     => get_current_user_id() ? get_current_user_id() : null,
-				'created_at'  => current_time( 'mysql', true ),
+				'form_id'           => absint( $form_id ),
+				'status'            => 'unread',
+				'values_json'       => wp_json_encode( $values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
+				'field_labels_json' => wp_json_encode( $labels, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
+				'user_id'           => get_current_user_id() ? get_current_user_id() : null,
+				'created_at'        => current_time( 'mysql', true ),
 			),
-			array( '%d', '%s', '%s', '%d', '%s' )
+			array( '%d', '%s', '%s', '%s', '%d', '%s' )
 		);
 
 		if ( false === $inserted ) {
@@ -159,16 +161,17 @@ final class WP_EasyForms_Entry_Repository {
 	 */
 	private function select_entries( $where, $parameters, $limit, $offset = 0 ) {
 		$rows = $this->entry_query(
-			"SELECT id, form_id, status, values_json, user_id, created_at FROM %i WHERE {$where} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d",
+			"SELECT id, form_id, status, values_json, field_labels_json, user_id, created_at FROM %i WHERE {$where} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d",
 			array_merge( $parameters, array( $limit, $offset ) )
 		);
 
 		foreach ( $rows as &$row ) {
-			$values         = json_decode( $row['values_json'], true );
-			$row['id']      = (int) $row['id'];
-			$row['form_id'] = (int) $row['form_id'];
-			$row['values']  = is_array( $values ) ? $values : array();
-			unset( $row['values_json'] );
+			$values              = json_decode( $row['values_json'], true );
+			$row['id']           = (int) $row['id'];
+			$row['form_id']      = (int) $row['form_id'];
+			$row['values']       = is_array( $values ) ? $values : array();
+			$row['field_labels'] = json_decode( $row['field_labels_json'] ?? '', true ) ?? array();
+			unset( $row['values_json'], $row['field_labels_json'] );
 		}
 
 		return $rows;
@@ -211,7 +214,7 @@ final class WP_EasyForms_Entry_Repository {
 		$table = $this->table_name();
 		$row   = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, form_id, status, values_json, user_id, created_at FROM {$table} WHERE id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT id, form_id, status, values_json, field_labels_json, user_id, created_at FROM {$table} WHERE id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				absint( $entry_id )
 			),
 			ARRAY_A
@@ -221,12 +224,13 @@ final class WP_EasyForms_Entry_Repository {
 			return null;
 		}
 
-		$values         = json_decode( $row['values_json'], true );
-		$row['id']      = (int) $row['id'];
-		$row['form_id'] = (int) $row['form_id'];
-		$row['user_id'] = null === $row['user_id'] ? null : (int) $row['user_id'];
-		$row['values']  = is_array( $values ) ? $values : array();
-		unset( $row['values_json'] );
+		$values              = json_decode( $row['values_json'], true );
+		$row['id']           = (int) $row['id'];
+		$row['form_id']      = (int) $row['form_id'];
+		$row['user_id']      = null === $row['user_id'] ? null : (int) $row['user_id'];
+		$row['values']       = is_array( $values ) ? $values : array();
+		$row['field_labels'] = json_decode( $row['field_labels_json'] ?? '', true ) ?? array();
+		unset( $row['values_json'], $row['field_labels_json'] );
 
 		return $row;
 	}

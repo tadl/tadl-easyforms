@@ -17,6 +17,8 @@
   };
   const emptyCondition = () => ({ enabled: false, action: 'show', relation: 'all', rules: [] });
   const state = settings.form;
+  const savedFields = new WeakSet(state.id ? state.config.fields : []);
+  const reservedKeys = new Set(state.config.retired_keys || []);
   let selectedIndex = null;
 
   const escapeHtml = (value) => String(value == null ? '' : value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
@@ -24,7 +26,7 @@
     const base = label.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'field';
     let key = base;
     let number = 2;
-    while (state.config.fields.some((field) => field !== excludedField && field.key === key)) key = `${base}_${number++}`;
+    while (reservedKeys.has(key) || state.config.fields.some((field) => field !== excludedField && field.key === key)) key = `${base}_${number++}`;
     return key;
   };
   const valueFromChoiceLabel = (label, options, excludedOption) => {
@@ -127,7 +129,18 @@
       card.querySelector('[data-action="up"]').addEventListener('click', () => moveField(index, index - 1, 'up'));
       card.querySelector('[data-action="down"]').addEventListener('click', () => moveField(index, index + 1, 'down'));
       card.querySelector('[data-action="delete"]').addEventListener('click', () => {
-        removeFieldReferences(field.key);
+        const route = state.config.notifications.findIndex((item) => item.enabled && item.conditional.enabled &&
+          item.conditional.rules.some((rule) => rule.field === field.key));
+        if (route !== -1) {
+          // translators: %d is the notification route number.
+          document.getElementById('wef-save-status').textContent = sprintf(__('Update or disable notification route %d before deleting this field.', 'wp-easyforms'), route + 1);
+          return;
+        }
+        if (savedFields.has(field)) reservedKeys.add(field.key);
+        // Keep unresolved notification references intact for review, even on paused routes.
+        state.config.fields.forEach(({ conditional }) => {
+          conditional.rules = conditional.rules.filter((rule) => rule.field !== field.key);
+        });
         state.config.fields.splice(index, 1);
         selectedIndex = null;
         renderFields();
@@ -181,9 +194,6 @@
     } else if (String(field.default) === String(oldValue)) {
       field.default = newValue;
     }
-  };
-  const removeFieldReferences = (key) => {
-    eachCondition((condition) => { condition.rules = (condition.rules || []).filter((rule) => rule.field !== key); });
   };
   canvas.addEventListener('dragover', (event) => event.preventDefault());
   canvas.addEventListener('drop', (event) => {
@@ -318,6 +328,7 @@
       ${optionTypes.includes(field.type) ? optionsEditor(field.options) : ''}
       <h3>Conditional display</h3>
       ${conditionEditor(field.conditional, 'field')}`;
+    settingsPanel.querySelector('[data-setting="key"]').readOnly = savedFields.has(field);
     settingsPanel.querySelector('[data-back-to-field]').addEventListener('click', () => focusCard(selectedIndex));
     settingsPanel.querySelectorAll('[data-setting]').forEach((input) => {
       const name = input.dataset.setting;
@@ -327,9 +338,11 @@
         else if (name === 'label') {
           const oldKey = field.key;
           field.label = input.value;
-          field.key = keyFromLabel(field.label, field);
-          updateFieldReferences(oldKey, field.key);
-          settingsPanel.querySelector('[data-setting="key"]').value = field.key;
+          if (!savedFields.has(field)) {
+            field.key = keyFromLabel(field.label, field);
+            updateFieldReferences(oldKey, field.key);
+            settingsPanel.querySelector('[data-setting="key"]').value = field.key;
+          }
         } else if (name === 'key') {
           const oldKey = field.key;
           field.key = input.value.toLowerCase().replace(/[^a-z0-9_]/g, '_');
@@ -470,8 +483,14 @@
     status.textContent = 'Saving…';
     try {
       const isNew = !state.id;
+      if (state.config.fields.some((field) => reservedKeys.has(field.key))) {
+        throw new Error(__('A deleted field used this key. Give the new field a different key.', 'wp-easyforms'));
+      }
+      const submittedFields = state.config.fields.slice();
       const saved = await wp.apiFetch({ path: `/wp-easyforms/v1/forms${state.id ? `/${state.id}` : ''}`, method: state.id ? 'PUT' : 'POST', data: { title: state.title, status: state.status, config: state.config } });
       state.id = saved.id;
+      submittedFields.forEach((field) => savedFields.add(field));
+      renderFieldSettings();
       status.textContent = 'Saved.';
       if (isNew) window.history.replaceState({}, '', `${settings.adminUrl}&id=${saved.id}`);
     } catch (error) {

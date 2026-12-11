@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class WP_EasyForms_Activator {
-	const DB_VERSION = '1';
+	const DB_VERSION = '2';
 
 	/**
 	 * Install plugin storage.
@@ -52,10 +52,12 @@ final class WP_EasyForms_Activator {
 			form_id bigint(20) unsigned NOT NULL,
 			status varchar(20) NOT NULL DEFAULT 'unread',
 			values_json longtext NOT NULL,
+			field_labels_json longtext NULL,
 			user_id bigint(20) unsigned DEFAULT NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
 			KEY form_id (form_id),
+			KEY form_created_id (form_id,created_at,id),
 			KEY status (status),
 			KEY created_at (created_at)
 		) {$charset_collate};";

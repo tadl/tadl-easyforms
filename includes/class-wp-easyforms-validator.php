@@ -138,6 +138,10 @@ final class WP_EasyForms_Validator {
 			if ( ! is_array( $notification ) ) {
 				continue;
 			}
+			if ( ( ! isset( $notification['enabled'] ) || $notification['enabled'] ) && ! WP_EasyForms_Condition_Evaluator::valid_route( $notification, $fields ) ) {
+				/* translators: %d: notification route number. */
+				return new WP_Error( 'invalid_notification_condition', sprintf( __( 'Check notification route %d. Each enabled condition needs a valid rule for an existing field.', 'wp-easyforms' ), count( $notifications ) + 1 ), array( 'status' => 400 ) );
+			}
 			$notifications[] = array(
 				'name'        => sanitize_text_field( isset( $notification['name'] ) ? $notification['name'] : '' ),
 				'enabled'     => ! isset( $notification['enabled'] ) || ! empty( $notification['enabled'] ),
@@ -339,7 +343,7 @@ final class WP_EasyForms_Validator {
 				continue;
 			}
 			$operator = isset( $rule['operator'] ) ? $rule['operator'] : 'equals';
-			if ( ! in_array( $operator, array( 'equals', 'not_equals', 'contains', 'not_contains', 'greater_than', 'less_than', 'is_empty', 'not_empty' ), true ) ) {
+			if ( ! in_array( $operator, WP_EasyForms_Condition_Evaluator::OPERATORS, true ) ) {
 				$operator = 'equals';
 			}
 			$rules[] = array(

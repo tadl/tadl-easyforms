@@ -58,7 +58,7 @@ final class WP_EasyForms_Shortcode {
 		$multi_step  = count( $steps ) > 1;
 		$form_dom_id = 'wp-easyforms-' . $form['id'] . '-' . wp_unique_id();
 		$config      = array(
-			'endpoint' => rest_url( WP_EasyForms_REST_Controller::NAMESPACE . '/submit/' . $form['id'] ),
+			'endpoint' => rest_url( WP_EasyForms_REST_Controller::REST_NAMESPACE . '/submit/' . $form['id'] ),
 			'token'    => $this->tokens->create( $form['id'] ),
 			'messages' => array(
 				'invalid'    => __( 'Review the following fields.', 'wp-easyforms' ),

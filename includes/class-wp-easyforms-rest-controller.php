@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class WP_EasyForms_REST_Controller {
-	const NAMESPACE = 'wp-easyforms/v1';
+	const REST_NAMESPACE = 'wp-easyforms/v1';
 
 	/** @var WP_EasyForms_Form_Repository */
 	private $forms;
@@ -43,7 +43,7 @@ final class WP_EasyForms_REST_Controller {
 	/** @return void */
 	public function register_routes() {
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/forms',
 			array(
 				array(
@@ -59,7 +59,7 @@ final class WP_EasyForms_REST_Controller {
 			)
 		);
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/forms/(?P<id>\d+)',
 			array(
 				array(
@@ -75,7 +75,7 @@ final class WP_EasyForms_REST_Controller {
 			)
 		);
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/forms/(?P<id>\d+)/entries',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
@@ -94,7 +94,7 @@ final class WP_EasyForms_REST_Controller {
 			)
 		);
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/entries/(?P<id>\d+)',
 			array(
 				'methods'             => WP_REST_Server::DELETABLE,
@@ -103,7 +103,7 @@ final class WP_EasyForms_REST_Controller {
 			)
 		);
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/submit/(?P<id>\d+)',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -147,7 +147,14 @@ final class WP_EasyForms_REST_Controller {
 		if ( $form_id && ! $current ) {
 			return new WP_Error( 'form_not_found', esc_html__( 'Form not found.', 'wp-easyforms' ), array( 'status' => 404 ) );
 		}
-		$was_enabled = true === ( $current['config']['turnstile_enabled'] ?? false );
+		$keys    = array_column( $data['config']['fields'], 'key' );
+		$retired = $current['config']['retired_keys'] ?? array();
+		if ( array_intersect( $keys, $retired ) ) {
+			return new WP_Error( 'retired_field_key', __( 'A deleted field used this key. Give the new field a different key.', 'wp-easyforms' ), array( 'status' => 400 ) );
+		}
+		$previous                       = array_column( $current['config']['fields'] ?? array(), 'key' );
+		$data['config']['retired_keys'] = array_merge( $retired, array_diff( $previous, $keys ) );
+		$was_enabled                    = true === ( $current['config']['turnstile_enabled'] ?? false );
 		if ( $was_enabled && ! is_bool( $params['config']['turnstile_enabled'] ?? null ) ) {
 			// Older builders and API clients omit this setting when editing a form.
 			$data['config']['turnstile_enabled'] = true;
@@ -205,7 +212,8 @@ final class WP_EasyForms_REST_Controller {
 			}
 		}
 
-		$entry_id = $this->entries->create( $form_id, $values );
+		$labels   = array_column( $form['config']['fields'], 'label', 'key' );
+		$entry_id = $this->entries->create( $form_id, $values, array_intersect_key( $labels, $values ) );
 		if ( is_wp_error( $entry_id ) ) {
 			return $entry_id;
 		}

@@ -3,7 +3,7 @@ Tags: forms, form builder, conditional logic, entries, email
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.3
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ Install and activate [TADL Site Versions](https://wordpress.tools.tadl.org/plugi
 Keep TADL EasyForms active. To check for a new release, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, click **Update now** on the TADL EasyForms row, or select it under **Dashboard → Updates** and click **Update Plugins**. To install later releases automatically, select **Enable auto-updates** on the plugin row.
 
 == Changelog ==
+
+= 0.4.0 =
+* Pause incomplete notification routes, flag them on the Forms screen, and protect fields used by routing rules. Treat unchecked groups as empty.
+* Keep saved field keys stable. Preserve submission labels and include historical and legacy answers in CSV downloads.
+* Index entry listings and exports by form, date and entry ID. Keep REST routes compatible with PHP 8.6.
 
 = 0.3.3 =
 * Use TADL URLs for the form builder, entries and settings. Redirect old entry links and bookmarks to the same protected screens.

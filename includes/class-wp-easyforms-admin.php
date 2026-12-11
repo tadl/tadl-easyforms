@@ -309,7 +309,14 @@ final class WP_EasyForms_Admin {
 						<tr>
 							<th scope="row"><strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=tadl-easyforms-builder&id=' . $form['id'] ) ); ?>"><?php echo esc_html( $form['title'] ); ?></a></strong></th>
 							<td><code>[easyform id="<?php echo esc_attr( $form['id'] ); ?>"]</code></td>
-							<td><?php echo esc_html( ucfirst( $form['status'] ) ); ?></td>
+							<td>
+								<?php echo esc_html( ucfirst( $form['status'] ) ); ?>
+								<?php foreach ( $form['config']['notifications'] as $index => $route ) : ?>
+									<?php if ( ! empty( $route['enabled'] ) && ! WP_EasyForms_Condition_Evaluator::valid_route( $route, $form['config']['fields'] ) ) : ?>
+										<br><strong><?php /* translators: %d: notification route number. */ echo esc_html( sprintf( __( 'Notification route %d paused. Check its conditions.', 'wp-easyforms' ), $index + 1 ) ); ?></strong>
+									<?php endif; ?>
+								<?php endforeach; ?>
+							</td>
 							<td>
 								<div class="wef-form-actions">
 									<a href="<?php echo esc_url( admin_url( 'admin.php?page=tadl-easyforms-entries&form_id=' . $form['id'] ) ); ?>"><?php echo esc_html__( 'Entries', 'wp-easyforms' ); ?><span class="screen-reader-text"><?php /* translators: %s: form title. */ echo esc_html( sprintf( __( ' for %s', 'wp-easyforms' ), $form['title'] ) ); ?></span></a>
@@ -560,7 +567,7 @@ final class WP_EasyForms_Admin {
 					</header>
 					<dl>
 						<?php foreach ( $entry['values'] as $key => $value ) : ?>
-							<dt><?php echo esc_html( $this->field_label( $form, $key ) ); ?></dt>
+							<dt><?php echo esc_html( WP_EasyForms_CSV::answer_label( $entry, $key ) ); ?></dt>
 							<dd><?php echo nl2br( esc_html( is_array( $value ) ? implode( ', ', $value ) : $value ) ); ?></dd>
 						<?php endforeach; ?>
 					</dl>
@@ -730,7 +737,7 @@ final class WP_EasyForms_Admin {
 				</header>
 				<dl>
 				<?php foreach ( $entry['values'] as $key => $value ) : ?>
-					<dt><?php echo esc_html( $this->field_label( $form, $key ) ); ?></dt>
+					<dt><?php echo esc_html( WP_EasyForms_CSV::answer_label( $entry, $key ) ); ?></dt>
 					<dd><?php echo nl2br( esc_html( is_array( $value ) ? implode( ', ', $value ) : $value ) ); ?></dd>
 				<?php endforeach; ?>
 				</dl>
@@ -770,22 +777,8 @@ final class WP_EasyForms_Admin {
 		if ( false === $output ) {
 			wp_die( esc_html__( 'Unable to create export.', 'wp-easyforms' ), '', array( 'response' => 500 ) );
 		}
-		$fields = array_filter( $form['config']['fields'], static fn( $field ) => 'page_break' !== $field['type'] );
-		$keys   = wp_list_pluck( $fields, 'key' );
-		$header = array_merge(
-			array( 'Entry ID', 'Submitted at' ),
-			array_map( fn( $field ) => $this->csv_cell( $field['label'] ), $fields )
-		);
 		try {
-			$this->write_csv_row( $output, $header );
-			foreach ( $this->entries->export_rows( $form_id, $filters ) as $entry ) {
-				$row = array( $entry['id'], $entry['created_at'] );
-				foreach ( $keys as $key ) {
-					$value = $entry['values'][ $key ] ?? '';
-					$row[] = $this->csv_cell( is_array( $value ) ? implode( ', ', $value ) : $value );
-				}
-				$this->write_csv_row( $output, $row );
-			}
+			WP_EasyForms_CSV::write( $output, $form['config']['fields'], $this->entries->export_rows( $form_id, $filters ) );
 		} catch ( RuntimeException $error ) {
 			fclose( $output );
 			wp_die( esc_html( $error->getMessage() ), '', array( 'response' => 500 ) );
@@ -797,20 +790,6 @@ final class WP_EasyForms_Admin {
 		fpassthru( $output );
 		fclose( $output );
 		exit;
-	}
-
-	/**
-	 * Write a record with the same CSV dialect for headers and values.
-	 *
-	 * @param resource         $output Temporary CSV stream.
-	 * @param list<string|int> $row Cells ready for export.
-	 * @return void
-	 * @throws RuntimeException If storage cannot write the full CSV.
-	 */
-	private function write_csv_row( $output, $row ) {
-		if ( false === fputcsv( $output, $row, ',', '"', '' ) ) {
-			throw new RuntimeException( __( 'Unable to create export.', 'wp-easyforms' ) );
-		}
 	}
 
 	/** @return void */
@@ -829,29 +808,5 @@ final class WP_EasyForms_Admin {
 		}
 		wp_safe_redirect( admin_url( 'admin.php?page=tadl-easyforms-entries&form_id=' . $entry['form_id'] . '&entry_deleted=1' ) );
 		exit;
-	}
-
-	/** @return string */
-	private function field_label( $form, $key ) {
-		if ( empty( $form['config']['fields'] ) ) {
-			return $key;
-		}
-		foreach ( $form['config']['fields'] as $field ) {
-			if ( $key === $field['key'] ) {
-				return $field['label'];
-			}
-		}
-		return $key;
-	}
-
-	/**
-	 * Prevent spreadsheet applications from evaluating exported values.
-	 *
-	 * @param mixed $value Cell value.
-	 * @return string
-	 */
-	private function csv_cell( $value ) {
-		$value = (string) $value;
-		return preg_match( '/^[=+\-@\t\r\n＝＋－＠]/u', $value ) ? "'" . $value : $value;
 	}
 }
