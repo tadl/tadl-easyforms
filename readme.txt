@@ -34,6 +34,7 @@ Keep TADL EasyForms active. To check for a new release, open **Dashboard → Upd
 * Pause incomplete notification routes, flag them on the Forms screen, and protect fields used by routing rules. Treat unchecked groups as empty.
 * Keep saved field keys stable. Preserve submission labels and include historical and legacy answers in CSV downloads.
 * Index entry listings and exports by form, date and entry ID. Keep REST routes compatible with PHP 8.6.
+* Share catalog update checks and verify downloaded ZIPs against the published SHA-256 checksum.
 
 = 0.3.3 =
 * Use TADL URLs for the form builder, entries and settings. Redirect old entry links and bookmarks to the same protected screens.
